@@ -1,4 +1,4 @@
-# CFCGAMESETBOT v5.0.0 — 切爾西全自動戰報・體育新聞日報・MiniMax AI 媒體產片系統
+# CFCGAMESETBOT v5.1.0 — 切爾西全自動戰報・體育新聞日報・MiniMax AI 媒體產片系統
 
 [![Release](https://img.shields.io/github/v/release/wahaha232/CFCGAMESETBOT?color=034694&label=Official%20Release)](https://github.com/wahaha232/CFCGAMESETBOT/releases/latest)
 
@@ -12,8 +12,8 @@
   - 依 **英國 Tier-1 公信力來源（BBC Sport、The Guardian、Sky Sports、The Telegraph、The Times、The Athletic、Evening Standard、David Ornstein、Matt Law）**、跨媒體熱度共識與切爾西核心主題自動加權評分，精選 **Top 5** 頭條。
   - 每則頭條自動抓取內文並展開為 **約 2 分鐘** 英國體育新聞主播台深度播報（共約 10 分鐘），搭配 **主播台＋右側 OTS 專題大螢幕＋底部跑馬燈＋`LIVE · LONDON` 角標**（無侵權隊徽與贊助商 Logo）。
   - 內建 **比賽日自動跳過（`--skip-matchday`）**：比賽日專心跑賽後報導（2 小時內上架 YT），非比賽日自動依三段排程（抓消息 → 製作影片 → 上架 YT）運作。
-- **⚡ 混合動靜產片引擎（整部影片 60 分鐘內完工）**
-  - 僅對關鍵鏡頭（主播台開場、Top 1 頭條／關鍵進球、結尾）呼叫 MiniMax-H3 FL2VA 生成動態影片，其餘段落以 MiniMax-H3-Image ＋ Ken Burns 緩慢運鏡 ＋ 英國女主播配音快速合成（約 8 秒／段），RTX 3060 12GB 全程穩定在 **35～50 分鐘內完成**。
+- **⚡ 混合動靜產片引擎（整部影片 120 分鐘內完工）**
+  - 預設最多 **5 幕關鍵鏡頭**（日報：開場＋Top 1/3/5 示意圖新聞＋結尾；賽後：關鍵進球與撲救）呼叫 MiniMax-H3 FL2VA 生成動態影片，其餘文字重點卡／數據統計段落以 MiniMax-H3-Image ＋ Ken Burns 緩慢運鏡 ＋ 英國女主播配音快速合成（約 8 秒／段），RTX 3060 12GB 全程穩定在 **55～110 分鐘（120 分鐘內）完工**。
 - **🤖 內建 AI Agent 自動校稿引擎（`core\ai_proofreader.py`）**
   - 產片前自動檢查並修正：英國當地時間一致、YouTube 無侵權隊徽／贊助商防呆、足球單球物理防呆、英文播報順稿與預計片長，並輸出 `*_QA_Report.txt`（支援零成本本機模式與選配 Gemini LLM 潤稿）。
 - **⚽ 比賽日賽後自動戰報**

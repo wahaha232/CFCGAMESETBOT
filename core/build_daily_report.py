@@ -481,7 +481,7 @@ def build_daily_report(out_dir: Path = DAILY_DIR) -> tuple[Path, Path]:
             )
         shots.append({
             "name": f"{idx+1:02d}_news_desk_story_{idx}",
-            "motion": "dynamic" if idx == 1 else "static",
+            "motion": "static" if is_text_card else "dynamic",
             "presentation": pres_mode,
             "tag": f"BREAKING {idx}/5 ({'TEXT BRIEF' if is_text_card else 'VISUAL BRIEF'}) · {it['source'].upper()[:22]}",
             "headline": it["title"][:95],

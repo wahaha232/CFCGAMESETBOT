@@ -1,8 +1,8 @@
-# CFCGAMESETBOT v5.0.0 — 完整功能與操作使用說明書（含全系統自動化流程）
+# CFCGAMESETBOT v5.1.0 — 完整功能與操作使用說明書（含全系統自動化流程）
 
-> **版本**：`v5.0.0` Official Portable Release  
+> **版本**：`v5.1.0` Official Portable Release  
 > **官方 GitHub**：https://github.com/wahaha232/CFCGAMESETBOT  
-> **官方發行版下載**：https://github.com/wahaha232/CFCGAMESETBOT/releases/tag/v5.0.0  
+> **官方發行版下載**：https://github.com/wahaha232/CFCGAMESETBOT/releases/tag/v5.1.0  
 > **適用系統**：Windows 10 / 11 (x64) 攜帶版（免安裝、解壓即用）
 
 ---
@@ -15,7 +15,7 @@
 1. **媒體模型統一鎖定本機 MiniMax（零 API 費用）**：生圖用 `MiniMax-H3-Image`、生片用 `MiniMax-H3-FL2VA (4-step Turbo)`、配樂用 `MiniMax-Music-3`，不需付費 MiniMax API Key。
 2. **雙時區顯示＋影片統一英國當地時間**：介面頂部即時顯示「**英國當地時間 (GMT/BST) ＋ 台北時間**」，所有影片內之賽程時間與日報時間戳記統一以 **UK Local Time (`Europe/London`)** 為準。
 3. **YouTube 營利安全防呆**：全自動濾除真實俱樂部隊徽、球衣贊助商（Nike / Three / Adidas 等）與電視台 Logo，改採原創切爾西藍白新聞主播台與白板火柴人視覺。
-4. **整部影片 60 分鐘內完工（Hybrid 混合動靜引擎）**：僅對關鍵鏡頭（開場、Top 1 頭條／關鍵進球、結尾，預設最多 3 幕）呼叫 GPU 動態擴散，其餘段落由 MiniMax 高畫質圖＋Ken Burns 緩慢運鏡＋英國女主播配音快速合成（約 8 秒／段），RTX 3060 12GB 全程穩定在 **35～50 分鐘內完工**。
+4. **整部影片 120 分鐘內完工（Hybrid 混合動靜引擎）**：僅對關鍵鏡頭（開場、Top 1 頭條／關鍵進球、結尾，預設最多 5 幕）呼叫 GPU 動態擴散，其餘段落由 MiniMax 高畫質圖＋Ken Burns 緩慢運鏡＋英國女主播配音快速合成（約 8 秒／段），RTX 3060 12GB 全程穩定在 **55～110 分鐘內完工**。
 
 ---
 
@@ -23,12 +23,12 @@
 
 ```text
 G:\CFCGAMESETBOT\
-├── CFCGAMESETBOT_v5.0.0.exe                  # 主程式執行檔（雙擊即開）
+├── CFCGAMESETBOT_v5.1.0.exe                  # 主程式執行檔（雙擊即開）
 ├── version.json                              # 雲端更新版本清單（綁定 GitHub Releases）
 ├── CHANGELOG.md                              # 版本更新紀錄
 ├── README.md                                 # 專案簡介
-├── CFCGAMESETBOT_v5.0.0_完整程式碼.txt        # 全專案原始碼彙整檔
-├── CFCGAMESETBOT_v5.0.0_完整功能與使用說明.md  # 本說明書
+├── CFCGAMESETBOT_v5.1.0_完整程式碼.txt        # 全專案原始碼彙整檔
+├── CFCGAMESETBOT_v5.1.0_完整功能與使用說明.md  # 本說明書
 ├── core\                                     # 所有核心程式與資源
 │   ├── CFCGAMESETBOT.cs                      # Windows 桌面 UI 原始碼 (C# WinForms)
 │   ├── app_icon.ico                          # 專屬應用程式圖示
@@ -60,7 +60,7 @@ G:\CFCGAMESETBOT\
 
 ## 三、介面五大分頁功能詳解
 
-雙擊 `CFCGAMESETBOT_v5.0.0.exe` 開啟後，頂部常駐 **英國當地時間 (GMT/BST) ＋ 台北時間** 即時雙時區時鐘，按最小化可縮至右下角 **系統匣圖示 (System Tray)** 常駐背景。
+雙擊 `CFCGAMESETBOT_v5.1.0.exe` 開啟後，頂部常駐 **英國當地時間 (GMT/BST) ＋ 台北時間** 即時雙時區時鐘，按最小化可縮至右下角 **系統匣圖示 (System Tray)** 常駐背景。
 
 ### 1. 「🏠 主控制台」分頁
 - **自動化監控控制**：
@@ -113,7 +113,7 @@ G:\CFCGAMESETBOT\
       │  檢查：UK 時間一致 / 無隊徽贊助商侵權 / 足球單球物理防呆 / 英文主播順稿
       │  產出 *_QA_Report.txt
       ▼
-[4] MiniMax 混合動靜產片 (run_chelsea_minimax.ps1，60 分鐘內完工)
+[4] MiniMax 混合動靜產片 (run_chelsea_minimax.ps1，120 分鐘內完工)
       │  • Phase 1：MiniMax-H3-Image 產出所有關鍵幀（~12–16 分鐘）
       │  • Phase 2：關鍵進球/開場/結尾 3 幕用 MiniMax-H3 FL2VA 生成動態（~18–24 分鐘）；
       │             其餘數據/訪談/賽程幕用 Ken Burns＋英國女記者 TTS 合成（~8 秒/幕）
@@ -141,9 +141,9 @@ G:\CFCGAMESETBOT\
   4. 自動抓取 Top 5 文章內文，撰寫每則 ~2 分鐘之英國體育新聞主播稿（總長 ~10 分鐘）：
      • Top 1、3、5 設為「主播台＋右側 OTS 主題示意圖」
      • Top 2、4 設為「主播台＋右側全版體育新聞重點文字卡」
-     • 動態分配：開場＋Top 1 頭條＋結尾 = 動態；Top 2～5 = 靜態運鏡
+     • 動態分配：開場＋Top 1/3/5 示意圖新聞＋結尾（共 5 幕）= 動態；Top 2/4 文字重點卡 = 靜態運鏡
 
-[階段 B · 校稿與產片] (預設台北 16:00，60 分鐘內完工)
+[階段 B · 校稿與產片] (預設台北 16:00，120 分鐘內完工)
   1. ai_proofreader.py 自動校稿並輸出 *_QA_Report.txt
   2. run_chelsea_minimax.ps1 執行混合動靜產片，成品輸出至 output\
 
@@ -155,7 +155,7 @@ G:\CFCGAMESETBOT\
 
 ### 流程 3：手動貼上新聞連結 → 立即產出媒體流程
 1. 在「主控制台」下方文字框貼上 1～N 條新聞網址。
-2. 選擇產片引擎：**MiniMax 媒體模型（預設，混合動靜 <60 分鐘）** 或 **極速火柴人（2 分鐘）**。
+2. 選擇產片引擎：**MiniMax 媒體模型（預設，混合動靜 ≤120 分鐘）** 或 **極速火柴人（2 分鐘）**。
 3. 按下 **「🚀 立即產出媒體」** → `url_to_video_pipeline.py` 自動抓文 → 產出英國時間 `.txt` 與分鏡 `.json` → AI Agent 校稿 → 自動產片輸出至 `output\` 並寫入「歷史紀錄」。
 
 ---
@@ -192,7 +192,7 @@ G:\CFCGAMESETBOT\
 & "G:\ComfyUI\python_embeded\python.exe" "G:\CFCGAMESETBOT\core\build_daily_report.py"
 & "G:\ComfyUI\python_embeded\python.exe" "G:\CFCGAMESETBOT\core\ai_proofreader.py" --storyboard "G:\CFCGAMESETBOT\data\daily_reports\YYYYMMDD_Chelsea_Daily_storyboard.json" --fix
 
-# 2. 手動執行混合動靜產片（預設 3 幕動態＋其餘靜態，<60 分鐘）
+# 2. 手動執行混合動靜產片（預設 3 幕動態＋其餘靜態，≤120 分鐘）
 powershell -ExecutionPolicy Bypass -File "G:\CFCGAMESETBOT\core\run_chelsea_minimax.ps1" -Storyboard "G:\CFCGAMESETBOT\data\daily_reports\YYYYMMDD_Chelsea_Daily_storyboard.json"
 
 # 3. 若想全部鏡頭皆為動態（會超過 60 分鐘，視需求使用）
@@ -207,7 +207,7 @@ powershell -ExecutionPolicy Bypass -File "G:\CFCGAMESETBOT\core\install_task_sch
 
 ## 六、常見問題與排除（FAQ）
 
-- **Q1：一定要把 `CFCGAMESETBOT_v5.0.0.exe` 開著才會自動跑嗎？**  
+- **Q1：一定要把 `CFCGAMESETBOT_v5.1.0.exe` 開著才會自動跑嗎？**  
   不需要。只要在「YouTube API 與排程上傳」分頁按過一次 **「📅 一鍵寫入 Windows 自動排程」**，Windows 工作排程器就會在指定時間自動於背景執行所有流程；想即時監控進度時再開啟 UI（或最小化到系統匣）即可。
 - **Q2：如何新增或修改想追蹤的英國記者個人社群帳號？**  
   在「☁️ 雲端更新與系統設定」按「開啟自訂消息來源」，編輯 `data\sources.json` 中的 `x_journalist_handles`（X 帳號）與 `bluesky_handles`（Bluesky 帳號），存檔即生效。

@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory = $true)]
     [string]$Storyboard,
     [string]$ReportTxt = "",
@@ -11,7 +11,7 @@ param(
     [int]$VidLength = 158,
     [int]$VidSteps = 4,
     [double]$BgmDuration = 68.0,
-    [int]$MaxDynamicShots = 3,
+    [int]$MaxDynamicShots = 5,
     [switch]$AllDynamic,
     [switch]$SkipProofread,
     [switch]$SkipBgm,
@@ -94,7 +94,7 @@ $ComfyProc = $null
 $bgmPath = ""
 
 # Decide which shots are DYNAMIC (MiniMax-H3 FL2VA GPU video) vs STATIC (Ken Burns + UK Female TTS, ~8s/clip)
-# Target: total video build < 60 minutes on RTX 3060 12GB!
+# Target: total video build <= 120 minutes on RTX 3060 12GB (default up to 5 dynamic key scenes)!
 $DynamicSet = @{}
 if ($AllDynamic) {
     foreach ($s in $Shots) { $DynamicSet[$s.name] = $true }
@@ -103,13 +103,19 @@ if ($AllDynamic) {
     if ($explicit.Count -gt 0) {
         foreach ($s in ($explicit | Select-Object -First $MaxDynamicShots)) { $DynamicSet[$s.name] = $true }
     } else {
-        # Auto-pick key moments: Intro + middle highlight + Outro (capped at MaxDynamicShots)
-        if ($Shots.Count -ge 1) { $DynamicSet[$Shots[0].name] = $true }
-        if ($Shots.Count -ge 3 -and $MaxDynamicShots -ge 2) { $DynamicSet[$Shots[[int]($Shots.Count / 2)].name] = $true }
-        if ($Shots.Count -ge 2 -and $MaxDynamicShots -ge 3) { $DynamicSet[$Shots[$Shots.Count - 1].name] = $true }
+        # Auto-pick up to MaxDynamicShots evenly distributed key scenes (always including Intro & Outro)
+        if ($Shots.Count -le $MaxDynamicShots) {
+            foreach ($s in $Shots) { $DynamicSet[$s.name] = $true }
+        } else {
+            $step = ($Shots.Count - 1) / [double]([Math]::Max(1, $MaxDynamicShots - 1))
+            for ($k = 0; $k -lt $MaxDynamicShots; $k++) {
+                $pickIdx = [int][Math]::Round($k * $step)
+                $DynamicSet[$Shots[$pickIdx].name] = $true
+            }
+        }
     }
 }
-Write-Host ("Hybrid Motion Plan (<60 min): {0} DYNAMIC key shots (MiniMax-H3 FL2VA) + {1} STATIC broadcast shots (Ken Burns + UK TTS)" -f $DynamicSet.Count, ($Shots.Count - $DynamicSet.Count)) -ForegroundColor Cyan
+Write-Host ("Hybrid Motion Plan (<=120 min): {0} DYNAMIC key shots (MiniMax-H3 FL2VA) + {1} STATIC broadcast shots (Ken Burns + UK TTS)" -f $DynamicSet.Count, ($Shots.Count - $DynamicSet.Count)) -ForegroundColor Cyan
 
 try {
     Write-Host "[1/5] Starting ComfyUI on port $Port (--disable-assets --lowvram)..." -ForegroundColor Yellow

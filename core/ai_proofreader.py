@@ -138,7 +138,7 @@ def proofread_storyboard(sb_path: Path, apply_fix: bool = True, use_llm: bool = 
         f"Total Shots      : {len(shots)} (Dynamic={dyn_count}, Static={static_count})",
         f"Total Spoken     : {total_words} words (Est. Runtime ~{est_total_min:.1f} min)",
         f"Auto-Fixes Made  : {total_fixes}",
-        "Result           : READY FOR BROADCAST RENDER (<60 min Hybrid Pipeline)",
+        "Result           : READY FOR BROADCAST RENDER (<=120 min Hybrid Pipeline)",
     ]
 
     if apply_fix:

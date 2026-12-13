@@ -1,6 +1,6 @@
 ﻿================================================================================
-  CFCGAMESETBOT v5.0.0 (Official Portable Release) — 完整程式碼總集
-  匯出時間: 2026-12-14 00:58:47
+  CFCGAMESETBOT v5.1.0 (Official Portable Release) — 完整程式碼總集
+  匯出時間: 2026-12-14 01:01:34
   收錄檔案數: 23
 ================================================================================
 
@@ -33,11 +33,10 @@
 # FILE: version.json
 ################################################################################
 {
-  "version": "5.0.0",
+  "version": "5.1.0",
   "release_date": "2026-12-14",
-  "update_url": "https://raw.githubusercontent.com/wahaha232/CFCGAMESETBOT/main/version.json",
-  "download_url": "https://github.com/wahaha232/CFCGAMESETBOT/releases/latest/download/CFCGAMESETBOT_v5.0.0_Portable.zip",
-  "notes": "v5.0.0 Official Release: Top-5 Weighted 10-Min Daily Briefing (2 min per story), Matchday Auto-Skip, UK/Taipei Dual Clock, Manual URL-to-Video, Customizable UK Tier-1 Media + Personal Journalist Socials, AI Media Studio (MiniMax default + Nano Banana 3), Template Manager, History Log, YouTube API & 3-Stage Scheduler, System Tray, Cloud Auto-Updater."
+  "download_url": "https://github.com/wahaha232/CFCGAMESETBOT/releases/latest/download/CFCGAMESETBOT_v5.1.0_Portable.zip",
+  "notes": "v5.1.0: 混合動靜產片預算放寬至 120 分鐘內完工（預設 5 幕關鍵動態＋其餘靜態運鏡；日報 3 幕示意圖＋開場／結尾全動態，2 幕文字重點卡為靜態運鏡），畫質與動態感全面升級。"
 }
 
 
@@ -264,7 +263,7 @@ def proofread_storyboard(sb_path: Path, apply_fix: bool = True, use_llm: bool = 
         f"Total Shots      : {len(shots)} (Dynamic={dyn_count}, Static={static_count})",
         f"Total Spoken     : {total_words} words (Est. Runtime ~{est_total_min:.1f} min)",
         f"Auto-Fixes Made  : {total_fixes}",
-        "Result           : READY FOR BROADCAST RENDER (<60 min Hybrid Pipeline)",
+        "Result           : READY FOR BROADCAST RENDER (<=120 min Hybrid Pipeline)",
     ]
 
     if apply_fix:
@@ -1261,7 +1260,7 @@ def build_daily_report(out_dir: Path = DAILY_DIR) -> tuple[Path, Path]:
             )
         shots.append({
             "name": f"{idx+1:02d}_news_desk_story_{idx}",
-            "motion": "dynamic" if idx == 1 else "static",
+            "motion": "static" if is_text_card else "dynamic",
             "presentation": pres_mode,
             "tag": f"BREAKING {idx}/5 ({'TEXT BRIEF' if is_text_card else 'VISUAL BRIEF'}) · {it['source'].upper()[:22]}",
             "headline": it["title"][:95],
@@ -1845,7 +1844,7 @@ namespace CFCGameSetBot
 {
     public class MainForm : Form
     {
-        private const string AppVersion = "5.0.0";
+        private const string AppVersion = "5.1.0";
         private readonly string ProjectRoot;
         private readonly string CoreDir;
         private readonly string DataDir;
@@ -3817,7 +3816,7 @@ param(
     [int]$VidLength = 158,
     [int]$VidSteps = 4,
     [double]$BgmDuration = 68.0,
-    [int]$MaxDynamicShots = 3,
+    [int]$MaxDynamicShots = 5,
     [switch]$AllDynamic,
     [switch]$SkipProofread,
     [switch]$SkipBgm,
@@ -3900,7 +3899,7 @@ $ComfyProc = $null
 $bgmPath = ""
 
 # Decide which shots are DYNAMIC (MiniMax-H3 FL2VA GPU video) vs STATIC (Ken Burns + UK Female TTS, ~8s/clip)
-# Target: total video build < 60 minutes on RTX 3060 12GB!
+# Target: total video build <= 120 minutes on RTX 3060 12GB (default up to 5 dynamic key scenes)!
 $DynamicSet = @{}
 if ($AllDynamic) {
     foreach ($s in $Shots) { $DynamicSet[$s.name] = $true }
@@ -3909,13 +3908,19 @@ if ($AllDynamic) {
     if ($explicit.Count -gt 0) {
         foreach ($s in ($explicit | Select-Object -First $MaxDynamicShots)) { $DynamicSet[$s.name] = $true }
     } else {
-        # Auto-pick key moments: Intro + middle highlight + Outro (capped at MaxDynamicShots)
-        if ($Shots.Count -ge 1) { $DynamicSet[$Shots[0].name] = $true }
-        if ($Shots.Count -ge 3 -and $MaxDynamicShots -ge 2) { $DynamicSet[$Shots[[int]($Shots.Count / 2)].name] = $true }
-        if ($Shots.Count -ge 2 -and $MaxDynamicShots -ge 3) { $DynamicSet[$Shots[$Shots.Count - 1].name] = $true }
+        # Auto-pick up to MaxDynamicShots evenly distributed key scenes (always including Intro & Outro)
+        if ($Shots.Count -le $MaxDynamicShots) {
+            foreach ($s in $Shots) { $DynamicSet[$s.name] = $true }
+        } else {
+            $step = ($Shots.Count - 1) / [double]([Math]::Max(1, $MaxDynamicShots - 1))
+            for ($k = 0; $k -lt $MaxDynamicShots; $k++) {
+                $pickIdx = [int][Math]::Round($k * $step)
+                $DynamicSet[$Shots[$pickIdx].name] = $true
+            }
+        }
     }
 }
-Write-Host ("Hybrid Motion Plan (<60 min): {0} DYNAMIC key shots (MiniMax-H3 FL2VA) + {1} STATIC broadcast shots (Ken Burns + UK TTS)" -f $DynamicSet.Count, ($Shots.Count - $DynamicSet.Count)) -ForegroundColor Cyan
+Write-Host ("Hybrid Motion Plan (<=120 min): {0} DYNAMIC key shots (MiniMax-H3 FL2VA) + {1} STATIC broadcast shots (Ken Burns + UK TTS)" -f $DynamicSet.Count, ($Shots.Count - $DynamicSet.Count)) -ForegroundColor Cyan
 
 try {
     Write-Host "[1/5] Starting ComfyUI on port $Port (--disable-assets --lowvram)..." -ForegroundColor Yellow
