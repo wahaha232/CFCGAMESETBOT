@@ -11,7 +11,7 @@ namespace CFCGameSetBot
 {
     public class MainForm : Form
     {
-        private const string AppVersion = "5.2.0";
+        private const string AppVersion = "5.3.0";
         private readonly string ProjectRoot;
         private readonly string CoreDir;
         private readonly string DataDir;
@@ -785,8 +785,8 @@ namespace CFCGameSetBot
 
             var lblLocM = new Label { Text = "選擇本地模型：", AutoSize = true, Location = new Point(16, 386) };
             cmbLocalModel = new ComboBox { Location = new Point(125, 382), Width = 310, DropDownStyle = ComboBoxStyle.DropDown, BackColor = InputBg, ForeColor = TextLight };
-            cmbLocalModel.Items.AddRange(new object[] { "qwen3vl_32b_minimax_h3-Q2_K_M.gguf", "qwen2.5:7b", "qwen2.5:14b", "llama3.1:8b", "gemma2:9b", "deepseek-r1:8b" });
-            cmbLocalModel.Text = "qwen3vl_32b_minimax_h3-Q2_K_M.gguf";
+            cmbLocalModel.Items.AddRange(new object[] { "qwen2.5:7b", "qwen2.5:14b", "llama3.1:8b", "gemma2:9b", "deepseek-r1:8b" });
+            cmbLocalModel.Text = "qwen2.5:7b";
 
             var btnScanLoc = MakeMiniBtn("🔄 掃描本地模型 (Ollama / LM Studio / GGUF)", ChelseaBlue, 310);
             btnScanLoc.Height = 28; btnScanLoc.Location = new Point(448, 381);
@@ -887,7 +887,9 @@ namespace CFCGameSetBot
 
         private void ScanLocalProofModels()
         {
-            int found = 0;
+            // P2-10: Clearly separate API-ready models from disk-only GGUF files
+            int apiFound = 0;
+            int ggufFound = 0;
             string ep = txtLocalEndpoint.Text.Trim().TrimEnd('/');
             try
             {
@@ -901,14 +903,13 @@ namespace CFCGameSetBot
                         if (!cmbLocalModel.Items.Contains(modelName))
                         {
                             cmbLocalModel.Items.Insert(0, modelName);
-                            found++;
+                            apiFound++;
                         }
                     }
                 }
             }
             catch { }
 
-            // Also scan local GGUF text/LLM files in G:\MINI MAX and ComfyUI models
             string[] scanDirs = { @"G:\MINI MAX", @"G:\ComfyUI\ComfyUI\models\text_encoders", @"G:\ComfyUI\ComfyUI\models\LLM" };
             foreach (string d in scanDirs)
             {
@@ -923,18 +924,19 @@ namespace CFCGameSetBot
                             fn.IndexOf("gemma", StringComparison.OrdinalIgnoreCase) >= 0 ||
                             fn.IndexOf("deepseek", StringComparison.OrdinalIgnoreCase) >= 0)
                         {
-                            if (!cmbLocalModel.Items.Contains(fn))
+                            string tagged = "[磁碟GGUF-需先啟動Server] " + fn;
+                            if (!cmbLocalModel.Items.Contains(tagged))
                             {
-                                cmbLocalModel.Items.Add(fn);
-                                found++;
+                                cmbLocalModel.Items.Add(tagged);
+                                ggufFound++;
                             }
                         }
                     }
                 }
                 catch { }
             }
-            if (cmbLocalModel.Items.Count > 0 && found > 0) cmbLocalModel.SelectedIndex = 0;
-            AppendLog("已掃描本地校稿模型（新增偵測 " + found + " 個模型，共 " + cmbLocalModel.Items.Count + " 個可選）。", AccentCyan);
+            if (cmbLocalModel.Items.Count > 0 && apiFound > 0) cmbLocalModel.SelectedIndex = 0;
+            AppendLog("掃描完成：API 已載入模型 " + apiFound + " 個｜磁碟 GGUF（需先啟動相容 Server）" + ggufFound + " 個。", AccentCyan);
         }
 
         private void SaveProofConfig()

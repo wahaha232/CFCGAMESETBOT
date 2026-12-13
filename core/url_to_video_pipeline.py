@@ -40,9 +40,32 @@ def clean_html_text(s: str) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
-def fetch_article(url: str) -> dict:
+def _validate_public_url(url: str):
+    """P1-09: Block non-http(s), localhost, and private/link-local/metadata IP targets."""
+    import ipaddress, socket, urllib.parse
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname:
+        raise ValueError(f"Unsupported URL scheme or host: {url}")
+    host = parsed.hostname.lower()
+    if host in ("localhost", "127.0.0.1", "::1", "0.0.0.0") or host.endswith(".local"):
+        raise ValueError(f"Blocked local/internal host: {host}")
+    for info in socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM):
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_multicast or ip.is_reserved:
+            raise ValueError(f"Blocked non-public IP {ip} for host {host}")
+
+
+def fetch_article(url: str, max_bytes: int = 5 * 1024 * 1024) -> dict:
+    _validate_public_url(url)
     req = urllib.request.Request(url, headers={"User-Agent": BROWSER_UA, "Accept-Language": "en-GB,en;q=0.9"})
-    raw = urllib.request.urlopen(req, timeout=15).read().decode("utf-8", errors="replace")
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        ctype = (resp.headers.get("Content-Type") or "").lower()
+        if ctype and not any(t in ctype for t in ("text/html", "text/plain", "application/xhtml", "application/xml")):
+            raise ValueError(f"Unsupported Content-Type: {ctype}")
+        raw_bytes = resp.read(max_bytes + 1)
+        if len(raw_bytes) > max_bytes:
+            raise ValueError(f"Response exceeded {max_bytes // (1024*1024)}MB safety limit")
+        raw = raw_bytes.decode("utf-8", errors="replace")
 
     title = ""
     m_og = re.search(r'<meta[^>]+property=["\']og:title["\'][^>]+content=["\']([^"\']+)["\']', raw, re.I)

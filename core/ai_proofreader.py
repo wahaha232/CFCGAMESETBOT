@@ -61,9 +61,27 @@ def clean_spoken_script(text: str) -> tuple[str, list[str]]:
     notes = []
     orig = text or ""
     t = re.sub(r"https?://\S+", "", orig)
-    t = re.sub(r"\b(Taiwan\s+time|Taipei\s+time|UTC\+8|GMT\+8)\b", "UK local time", t, flags=re.I)
-    if t != orig and "UK local time" in t:
-        notes.append("Converted non-UK timezone mention to UK local time.")
+    # P1-03: Never blindly swap timezone label without converting clock time!
+    if re.search(r"\b(Taiwan\s+time|Taipei\s+time|UTC\+8|GMT\+8)\b", t, flags=re.I):
+        from datetime import timedelta, timezone as _tz
+        try:
+            from zoneinfo import ZoneInfo
+            tz_tw, tz_uk = ZoneInfo("Asia/Taipei"), ZoneInfo("Europe/London")
+        except Exception:
+            tz_tw = _tz(timedelta(hours=8))
+            is_bst = 4 <= datetime.now().month <= 10
+            tz_uk = _tz(timedelta(hours=1 if is_bst else 0), name="BST" if is_bst else "GMT")
+        def _conv(m):
+            hh, mm = int(m.group(1)), int(m.group(2))
+            dt_tw = datetime.now(tz_tw).replace(hour=hh, minute=mm, second=0, microsecond=0)
+            dt_uk = dt_tw.astimezone(tz_uk)
+            return f"{dt_uk.strftime('%H:%M')} {dt_uk.tzname() or 'GMT'} (UK local time)"
+        t2, nsub = re.subn(r"\b([01]?\d|2[0-3]):([0-5]\d)\s*(?:Taiwan\s+time|Taipei\s+time|UTC\+8|GMT\+8)\b", _conv, t, flags=re.I)
+        if nsub > 0:
+            t = t2
+            notes.append(f"Converted {nsub} Taipei HH:MM timestamp(s) to Europe/London UK local time.")
+        else:
+            notes.append("WARNING [NEEDS_TIME_CHECK]: Non-UK timezone mention without HH:MM; left unchanged for review.")
     t = re.sub(r"\s{2,}", " ", t).replace("..", ".").replace(" .", ".").strip()
     return t, notes
 
@@ -230,15 +248,20 @@ def proofread_storyboard(sb_path: Path, apply_fix: bool = True, provider_overrid
             report_lines.append(f"      - {note}")
 
     est_total_min = total_words / 141.0
+    has_warn = any("WARNING" in line for line in report_lines)
+    qa_status = "QA_WARN" if has_warn else "QA_PASS"
     report_lines += [
         "-" * 72,
         f"Total Shots      : {len(shots)} (Dynamic={dyn_count}, Static={static_count})",
         f"Total Spoken     : {total_words} words (Est. Runtime ~{est_total_min:.1f} min)",
         f"Auto-Fixes Made  : {total_fixes}",
+        f"QA Status        : {qa_status}",
         "Result           : READY FOR BROADCAST RENDER (<=120 min Hybrid Pipeline)",
     ]
 
     if apply_fix:
+        sb.setdefault("meta", {})["qa_status"] = qa_status
+        sb["meta"]["est_runtime_min"] = round(est_total_min, 2)
         sb_path.write_text(json.dumps(sb, ensure_ascii=False, indent=2), encoding="utf-8")
 
     qa_path = sb_path.with_name(sb_path.stem + "_QA_Report.txt")

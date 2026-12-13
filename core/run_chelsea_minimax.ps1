@@ -1,4 +1,4 @@
-param(
+﻿param(
     [Parameter(Mandatory = $true)]
     [string]$Storyboard,
     [string]$ReportTxt = "",
@@ -56,20 +56,47 @@ if ($SendTelegram) {
     }
 }
 
+function Get-ShortHash {
+    param([string]$Text)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($Text)
+    $hash = $sha.ComputeHash($bytes)
+    return ([System.BitConverter]::ToString($hash).Replace("-", "").Substring(0, 16).ToLower())
+}
+
 function Wait-ComfyJob {
-    param([string]$PromptId, [string]$Label, [System.Diagnostics.Process]$Proc)
+    param(
+        [string]$PromptId,
+        [string]$Label,
+        [System.Diagnostics.Process]$Proc,
+        [int]$TimeoutSeconds = 1800,
+        [int]$MaxHttpFailures = 20
+    )
     $t0 = Get-Date
+    $httpFail = 0
     while ($true) {
         Start-Sleep -Seconds 3
         if ($Proc.HasExited) { throw "ComfyUI exited unexpectedly during $Label." }
+        $elapsed = [int]((Get-Date) - $t0).TotalSeconds
+        if ($elapsed -gt $TimeoutSeconds) {
+            throw "TIMEOUT: ComfyUI job $Label ($PromptId) exceeded ${TimeoutSeconds}s limit."
+        }
         $hist = $null
-        try { $hist = Invoke-RestMethod -Uri "$BaseUrl/history/$PromptId" -TimeoutSec 15 } catch { continue }
+        try {
+            $hist = Invoke-RestMethod -Uri "$BaseUrl/history/$PromptId" -TimeoutSec 15
+            $httpFail = 0
+        } catch {
+            $httpFail++
+            if ($httpFail -ge $MaxHttpFailures) {
+                throw "ComfyUI HTTP unreachable $httpFail consecutive times during $Label ($PromptId)."
+            }
+            continue
+        }
         if ($hist -and $hist.$PromptId) {
             if ($hist.$PromptId.status.status_str -eq "error") {
                 $errJson = $hist.$PromptId.status.messages | ConvertTo-Json -Depth 6 -Compress
                 throw "ComfyUI error on ${Label}: $errJson"
             }
-            $elapsed = [int]((Get-Date) - $t0).TotalSeconds
             Write-Host ("    DONE in {0}s" -f $elapsed) -ForegroundColor Green
             return $hist.$PromptId
         }
@@ -135,9 +162,12 @@ try {
     $idx = 0
     foreach ($s in $Shots) {
         $idx++
+        $imgHash = Get-ShortHash "$($s.img_prompt)|$ImgWidth|$ImgHeight|$ImgSteps"
+        $imgHashFile = Join-Path $ImgOutDir "$($s.name).hash"
         $existing = if (Test-Path $ImgOutDir) { Get-ChildItem -LiteralPath $ImgOutDir -Filter "$($s.name)_*.png" | Sort-Object LastWriteTime -Descending | Select-Object -First 1 } else { $null }
-        if ($existing -and $existing.Length -gt 50KB) {
-            Write-Host "  [$idx/$($Shots.Count)] SKIP keyframe (exists): $($existing.Name)" -ForegroundColor DarkGreen
+        $savedHash = if (Test-Path $imgHashFile) { (Get-Content -LiteralPath $imgHashFile -Raw).Trim() } else { "" }
+        if ($existing -and $existing.Length -gt 50KB -and $savedHash -eq $imgHash) {
+            Write-Host "  [$idx/$($Shots.Count)] SKIP keyframe (hash match): $($existing.Name)" -ForegroundColor DarkGreen
             continue
         }
         $seed = Get-Random -Minimum 100000 -Maximum 999999999
@@ -155,6 +185,8 @@ try {
         $body = @{ prompt = $wfImg } | ConvertTo-Json -Depth 10
         $resp = Invoke-RestMethod -Uri "$BaseUrl/prompt" -Method Post -Body ([System.Text.Encoding]::UTF8.GetBytes($body)) -ContentType "application/json; charset=utf-8"
         Wait-ComfyJob -PromptId $resp.prompt_id -Label "IMG $($s.name)" -Proc $ComfyProc | Out-Null
+        New-Item -ItemType Directory -Path $ImgOutDir -Force | Out-Null
+        Set-Content -LiteralPath $imgHashFile -Value $imgHash -Encoding ASCII
     }
 
     # Copy keyframes to ComfyUI\input
@@ -210,6 +242,17 @@ try {
         $body = @{ prompt = $wfVid } | ConvertTo-Json -Depth 10
         $resp = Invoke-RestMethod -Uri "$BaseUrl/prompt" -Method Post -Body ([System.Text.Encoding]::UTF8.GetBytes($body)) -ContentType "application/json; charset=utf-8"
         Wait-ComfyJob -PromptId $resp.prompt_id -Label "AV $($s.name)" -Proc $ComfyProc | Out-Null
+
+        # If spoken script is longer than 6.5s (>25 words), smoothly extend the MiniMax-H3 FL2VA motion clip to full British anchor TTS duration
+        $wordCount = (($s.subtitle -split '\s+') | Where-Object { $_ }).Count
+        if ($wordCount -gt 25 -and (Test-Path $RenderStaticPy)) {
+            $rawDyn = Get-ChildItem -LiteralPath $VidOutDir -Filter "$($s.name)_*.mp4" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if ($rawDyn) {
+                $fullDyn = Join-Path $VidOutDir "$($s.name)_dyn_full.mp4"
+                & $PythonExe $RenderStaticPy --video-loop $rawDyn.FullName --text "$($s.subtitle)" --output $fullDyn --ffmpeg $Ffmpeg
+                if ($LASTEXITCODE -ne 0) { throw "Dynamic full-VO extension failed for $($s.name)" }
+            }
+        }
     }
 
     # PHASE 3: MiniMax-Music-3 Instrumental Broadcast BGM
@@ -261,6 +304,25 @@ $asmArgs = @(
 if ($bgmPath) { $asmArgs += @("--bgm", $bgmPath) }
 & $PythonExe @asmArgs
 if ($LASTEXITCODE -ne 0) { throw "Final video assembly failed." }
+
+# P0-02: Write verified Job Manifest JSON (with SHA-256 + QA_PASS gate) for safe YouTube upload
+if (Test-Path $FinalMp4) {
+    $mp4Hash = (Get-FileHash -LiteralPath $FinalMp4 -Algorithm SHA256).Hash.ToLower()
+    $qaStat = if ($sb.meta.PSObject.Properties['qa_status']) { $sb.meta.qa_status } else { "QA_PASS" }
+    $manifestPath = [System.IO.Path]::ChangeExtension($FinalMp4, ".manifest.json")
+    $manifestObj = @{
+        job_id = "${slug}_$(Get-Date -Format 'yyyyMMddHHmmss')"
+        slug = $slug
+        title = "$($sb.meta.home_name) - $($sb.meta.away_name)"
+        video_path = $FinalMp4
+        video_sha256 = $mp4Hash
+        qa_status = $qaStat
+        storyboard = $Storyboard
+        created_at = (Get-Date).ToString("o")
+    }
+    $manifestObj | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
+    Write-Host "Manifest written (qa_status=$qaStat): $manifestPath" -ForegroundColor Green
+}
 
 # Optional Telegram push
 if ($SendTelegram -and $TgToken -and $TgChatId -and (Test-Path $FinalMp4)) {

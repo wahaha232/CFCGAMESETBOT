@@ -10,6 +10,8 @@ data/gpu.lock
 data/youtube_token.json
 data/youtube_uploaded.json
 data/youtube_config.json
+data/proofreader_config.json
+graphify-out/
 *client_secrets*.json
 *.mp4
 *.wav

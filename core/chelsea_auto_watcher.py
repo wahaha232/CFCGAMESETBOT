@@ -52,15 +52,48 @@ def save_state(state: dict):
     STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
 
 
-def trigger_comfyui_minimax(storyboard_path: Path, report_txt: Path | None, send_telegram: bool, dry_run: bool):
+def _is_pid_running(pid: int) -> bool:
+    if pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+        return True
+    except OSError:
+        return False
+
+
+def _acquire_gpu_lock(storyboard_path: Path) -> bool:
+    """Atomically acquire GPU lock with stale-lock recovery (>4h dead PID)."""
+    LOCK_FILE.parent.mkdir(parents=True, exist_ok=True)
+    if LOCK_FILE.exists():
+        try:
+            age_sec = (datetime.now().timestamp() - LOCK_FILE.stat().st_mtime)
+            txt = LOCK_FILE.read_text(encoding="utf-8", errors="ignore")
+            m_pid = __import__("re").search(r"pid=(\d+)", txt)
+            old_pid = int(m_pid.group(1)) if m_pid else -1
+            if age_sec > 4 * 3600 and not _is_pid_running(old_pid):
+                print(f"[LOCK] Removing stale GPU lock (pid={old_pid}, age={age_sec/3600:.1f}h).")
+                LOCK_FILE.unlink(missing_ok=True)
+        except Exception:
+            pass
+    try:
+        fd = os.open(str(LOCK_FILE), os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(f"pid={os.getpid()} started={datetime.now().isoformat()} sb={storyboard_path}\n")
+        return True
+    except FileExistsError:
+        return False
+
+
+def trigger_comfyui_minimax(storyboard_path: Path, report_txt: Path | None, send_telegram: bool, dry_run: bool) -> str:
+    """Return explicit status: 'DRY_RUN' | 'SUCCESS' | 'BUSY' | 'FAILED'."""
     if dry_run:
         print(f"[DRY-RUN] Would trigger MiniMax ComfyUI pipeline for: {storyboard_path}")
-        return
-    if LOCK_FILE.exists():
-        print(f"[SKIP] GPU lock exists ({LOCK_FILE}); another ComfyUI job is running.")
-        return
+        return "DRY_RUN"
+    if not _acquire_gpu_lock(storyboard_path):
+        print(f"[BUSY] GPU lock exists ({LOCK_FILE}); keeping job pending for retry.")
+        return "BUSY"
 
-    LOCK_FILE.write_text(f"pid={os.getpid()} started={datetime.now().isoformat()} sb={storyboard_path}\n", encoding="utf-8")
     try:
         cmd = [
             "powershell", "-ExecutionPolicy", "Bypass", "-File", str(RUNNER_PS1),
@@ -73,10 +106,18 @@ def trigger_comfyui_minimax(storyboard_path: Path, report_txt: Path | None, send
         print(f"[TRIGGER] Launching MiniMax ComfyUI pipeline: {' '.join(cmd)}")
         proc = subprocess.run(cmd)
         if proc.returncode != 0:
-            raise RuntimeError(f"MiniMax ComfyUI pipeline exited with code {proc.returncode}")
+            print(f"[FAILED] MiniMax ComfyUI pipeline exited with code {proc.returncode}")
+            return "FAILED"
+        return "SUCCESS"
+    except Exception as e:
+        print(f"[FAILED] Pipeline exception: {e}")
+        return "FAILED"
     finally:
         if LOCK_FILE.exists():
-            LOCK_FILE.unlink()
+            try:
+                LOCK_FILE.unlink()
+            except Exception:
+                pass
 
 
 def poll_espn_once(wait_after_ft_min: int, send_telegram: bool, dry_run: bool):
@@ -105,10 +146,13 @@ def poll_espn_once(wait_after_ft_min: int, send_telegram: bool, dry_run: bool):
     print(f"[ESPN] Report TXT: {txt_path}")
     print(f"[ESPN] Storyboard: {sb_path}")
 
-    trigger_comfyui_minimax(sb_path, txt_path, send_telegram=send_telegram, dry_run=dry_run)
-    if not dry_run:
+    status = trigger_comfyui_minimax(sb_path, txt_path, send_telegram=send_telegram, dry_run=dry_run)
+    if status == "SUCCESS":
         state.setdefault("processed_event_ids", []).append(ev_id)
         save_state(state)
+        print(f"[ESPN] Marked event_id={ev_id} as completed.")
+    elif status in ("BUSY", "FAILED"):
+        print(f"[ESPN] Event {ev_id} NOT marked done (status={status}); will retry next poll.")
 
 
 def check_inbox_once(send_telegram: bool, dry_run: bool):
@@ -121,11 +165,13 @@ def check_inbox_once(send_telegram: bool, dry_run: bool):
         print(f"[INBOX] Detected report file: {txt_file.name}")
         sb_path = build_from_txt_file(txt_file, ARCHIVE_DIR)
         print(f"[INBOX] Built storyboard: {sb_path}")
-        trigger_comfyui_minimax(sb_path, txt_file, send_telegram=send_telegram, dry_run=dry_run)
-        if not dry_run:
+        status = trigger_comfyui_minimax(sb_path, txt_file, send_telegram=send_telegram, dry_run=dry_run)
+        if status == "SUCCESS":
             dest = DONE_DIR / f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{txt_file.name}"
             shutil.move(str(txt_file), str(dest))
             print(f"[INBOX] Moved processed file to: {dest}")
+        elif status in ("BUSY", "FAILED"):
+            print(f"[INBOX] Kept {txt_file.name} in inbox for retry (status={status}).")
 
 
 def is_chelsea_matchday_uk() -> tuple[bool, str]:

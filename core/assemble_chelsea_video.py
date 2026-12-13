@@ -281,17 +281,20 @@ def main():
     ])
 
     if args.bgm and Path(args.bgm).exists():
+        # P2-08: Loop BGM across full video + sidechain ducking beneath anchor voiceover
         fc_mix = (
-            "[1:a]aresample=48000,aformat=channel_layouts=stereo,volume=0.14,afade=t=in:st=0:d=1.5[bgm];"
-            "[0:a][bgm]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]"
+            "[0:a]asplit=2[vo_main][vo_sc];"
+            "[1:a]aresample=48000,aformat=channel_layouts=stereo,volume=0.22,afade=t=in:st=0:d=1.5[bgm_in];"
+            "[bgm_in][vo_sc]sidechaincompress=threshold=0.03:ratio=5:attack=40:release=350[bgm_duck];"
+            "[vo_main][bgm_duck]amix=inputs=2:duration=first:dropout_transition=2:normalize=0[aout]"
         )
         run([
             args.ffmpeg, "-y", "-hide_banner", "-loglevel", "error",
-            "-i", str(merged), "-i", args.bgm,
+            "-i", str(merged), "-stream_loop", "-1", "-i", args.bgm,
             "-filter_complex", fc_mix,
             "-map", "0:v", "-map", "[aout]",
             "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
-            "-movflags", "+faststart", str(out_file)
+            "-shortest", "-movflags", "+faststart", str(out_file)
         ])
     else:
         run([

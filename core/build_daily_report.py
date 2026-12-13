@@ -55,8 +55,22 @@ def clean_title(text: str) -> str:
     return t
 
 
-def parse_rss(url: str, source_label: str, keyword: str = "", limit: int = 5) -> list[dict]:
+def _parse_pub_utc(pub_str: str) -> datetime | None:
+    if not pub_str:
+        return None
+    try:
+        from email.utils import parsedate_to_datetime
+        dt = parsedate_to_datetime(pub_str)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except Exception:
+        return None
+
+
+def parse_rss(url: str, source_label: str, keyword: str = "", limit: int = 5, max_age_hours: int = 48) -> list[dict]:
     items = []
+    now_utc = datetime.now(timezone.utc)
     try:
         xml_txt = http_get(url, timeout=12)
         root = ET.fromstring(xml_txt)
@@ -68,7 +82,16 @@ def parse_rss(url: str, source_label: str, keyword: str = "", limit: int = 5) ->
                 continue
             if keyword and keyword.lower() not in title.lower():
                 continue
-            items.append({"source": source_label, "title": title, "link": link, "published": pub})
+            pub_dt = _parse_pub_utc(pub)
+            if pub_dt and (now_utc - pub_dt).total_seconds() > max_age_hours * 3600:
+                continue  # P1-05: Drop stale articles older than 48h
+            items.append({
+                "source": source_label,
+                "title": title,
+                "link": link,
+                "published": pub_dt.isoformat() if pub_dt else (pub or "recent"),
+                "freshness": "verified_48h" if pub_dt else "unverified_time",
+            })
             if len(items) >= limit:
                 break
     except Exception:
@@ -364,18 +387,25 @@ def compose_2min_script(story_num: int, item: dict, excerpt: str, date_spoken: s
     )
     return (
         f"{lead}: {clean_h}. "
-        f"Here is what we know so far. {body}. "
-        f"From a studio perspective, why is this story so significant for Chelsea right now? "
-        f"With the Premier League table tightly packed and every fixture carrying real weight in the race for European places, "
-        f"news like this directly impacts squad selection, tactical momentum, and confidence inside the dressing room at Stamford Bridge. "
+        f"Here is the full picture from our London newsroom. {body}. "
+        f"Let us break down what this really means for Chelsea Football Club on and off the pitch. "
+        f"With the Premier League table tightly packed and every single fixture carrying huge weight in the race for European qualification, "
+        f"developments like this directly influence squad selection, tactical balance, and dressing-room momentum at Stamford Bridge. "
+        f"Supporters across West London and around the world have already been reacting strongly across social platforms, "
+        f"debating how the coaching staff should respond in training at Cobham ahead of the next matchday. "
+        f"From a wider Premier League perspective, consistency over the winter schedule often separates top-four contenders from the chasing pack, "
+        f"and Chelsea's leadership will be eager to keep focus sharp and noise to a minimum. "
+        f"Our reporters in London will stay across every update from the training ground and press briefings as this story develops further. "
         f"{outro_line}"
     )
 
 
-def build_daily_report(out_dir: Path = DAILY_DIR) -> tuple[Path, Path]:
+def build_daily_report(out_dir: Path = DAILY_DIR, slot: str = "") -> tuple[Path, Path]:
     now_uk = datetime.now(TZ_UK)
     tz_lbl = now_uk.tzname() or "UK"
     date_str = now_uk.strftime("%Y%m%d")
+    slot_clean = re.sub(r"[^A-Za-z0-9_-]", "", slot or "").strip()
+    file_prefix = f"{date_str}_{slot_clean}" if slot_clean else date_str
     date_disp = now_uk.strftime("%Y-%m-%d")
     date_spoken = now_uk.strftime("%B %d")
     cfg = load_sources_config()
@@ -417,7 +447,7 @@ def build_daily_report(out_dir: Path = DAILY_DIR) -> tuple[Path, Path]:
 
     # Write Daily Report .txt (UK Local Time + Top 5 Ranked Section)
     out_dir.mkdir(parents=True, exist_ok=True)
-    txt_path = out_dir / f"{date_str}_Chelsea_Daily_Report.txt"
+    txt_path = out_dir / f"{file_prefix}_Chelsea_Daily_Report.txt"
     lines = [
         f"切爾西每日日報（Chelsea FC Daily Briefing · 10分鐘 Top 5 精選）｜{date_disp}（英國當地時間 {now_uk.strftime('%H:%M')} {tz_lbl} 更新）",
         "篩選邏輯：來源公信力加權（BBC/Ornstein/Matt Law/Guardian/Sky/Telegraph/Times/Athletic）＋ 跨媒體共識熱度 ＋ 切爾西核心主題加權",
@@ -442,7 +472,7 @@ def build_daily_report(out_dir: Path = DAILY_DIR) -> tuple[Path, Path]:
     txt_path.write_text("\n".join(lines), encoding="utf-8")
 
     # Build 7-scene (~10-minute) Sports News Broadcast Storyboard: Studio Intro + 5 Deep 2-Min News Desk Segments + Studio Outro
-    slug = f"{date_str}_Chelsea_Daily_SportsNews_10Min"
+    slug = f"{file_prefix}_Chelsea_Daily_SportsNews_10Min"
     shots = [
         {
             "name": "01_studio_intro",
@@ -534,7 +564,7 @@ def build_daily_report(out_dir: Path = DAILY_DIR) -> tuple[Path, Path]:
         "shots": shots,
     }
 
-    sb_path = out_dir / f"{date_str}_Chelsea_Daily_storyboard.json"
+    sb_path = out_dir / f"{file_prefix}_Chelsea_Daily_storyboard.json"
     sb_path.write_text(json.dumps(sb, ensure_ascii=False, indent=2), encoding="utf-8")
     return txt_path, sb_path
 
@@ -542,8 +572,9 @@ def build_daily_report(out_dir: Path = DAILY_DIR) -> tuple[Path, Path]:
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out-dir", default=str(DAILY_DIR))
+    parser.add_argument("--slot", default="", help="Optional slot label for multi-run experiments (e.g. Slot1_Morning)")
     args = parser.parse_args()
-    txt_path, sb_path = build_daily_report(Path(args.out_dir))
+    txt_path, sb_path = build_daily_report(Path(args.out_dir), slot=args.slot)
     print(f"[DAILY] Report TXT: {txt_path}")
     print(f"[DAILY] Storyboard: {sb_path}")
 

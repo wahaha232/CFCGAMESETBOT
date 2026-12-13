@@ -168,8 +168,10 @@ def build_from_espn_event(event: dict, next_event: dict | None, out_dir: Path) -
     pass_h, pass_a = pair("totalPasses", "0")
     acc_h, acc_a = pair("accuratePasses", "0")
 
+    poss_h_clean = str(poss_h).strip().rstrip("%")
+    poss_a_clean = str(poss_a).strip().rstrip("%")
     stats_rows = [
-        {"label": "Possession", "left": f"{poss_h}%", "right": f"{poss_a}%", "left_num": _to_float(poss_h), "right_num": _to_float(poss_a)},
+        {"label": "Possession", "left": f"{poss_h_clean}%", "right": f"{poss_a_clean}%", "left_num": _to_float(poss_h_clean), "right_num": _to_float(poss_a_clean)},
         {"label": "Total Shots", "left": shots_h, "right": shots_a, "left_num": _to_float(shots_h), "right_num": _to_float(shots_a)},
         {"label": "Shots on Target", "left": sot_h, "right": sot_a, "left_num": _to_float(sot_h), "right_num": _to_float(sot_a)},
         {"label": "Corners", "left": corn_h, "right": corn_a, "left_num": _to_float(corn_h), "right_num": _to_float(corn_a)},
@@ -188,7 +190,7 @@ def build_from_espn_event(event: dict, next_event: dict | None, out_dir: Path) -
         "competition": "NEXT FIXTURE  |  PREMIER LEAGUE",
         "home_team": "CHELSEA",
         "away_team": "TBD",
-        "kickoff_tw": "TBD (TAIWAN TIME)",
+        "kickoff_tw": "TBD (UK LOCAL TIME)",
         "venue": "STAMFORD BRIDGE, LONDON",
         "standing_note": "CHELSEA FC UPCOMING MATCHDAY",
     }
@@ -391,20 +393,36 @@ def _compose_9_shots(meta: dict, key_events: list, rss_che: list, rss_opp: list,
     ev2 = key_events[1] if len(key_events) > 1 else f"second-half momentum swings at {venue}"
     ev3 = key_events[2] if len(key_events) > 2 else f"decisive late attacking play from Chelsea"
 
-    poss_l = stats_rows[0]["left"] if stats_rows else "50%"
-    shots_l = stats_rows[1]["left"] if len(stats_rows) > 1 else "10"
-    shots_r = stats_rows[1]["right"] if len(stats_rows) > 1 else "10"
-    sot_r = stats_rows[2]["right"] if len(stats_rows) > 2 else "3"
+    # P1-04: Bind Chelsea stats explicitly to home/away team_abbr (never assume Chelsea is away)
+    is_che_home = (meta.get("home_abbr", "").upper() == "CHE" or "chelsea" in h.lower())
+    opp_name = a if is_che_home else h
+    che_poss = (stats_rows[0]["left"] if is_che_home else stats_rows[0]["right"]) if stats_rows else "50%"
+    opp_poss = (stats_rows[0]["right"] if is_che_home else stats_rows[0]["left"]) if stats_rows else "50%"
+    che_shots = (stats_rows[1]["left"] if is_che_home else stats_rows[1]["right"]) if len(stats_rows) > 1 else "0"
+    opp_shots = (stats_rows[1]["right"] if is_che_home else stats_rows[1]["left"]) if len(stats_rows) > 1 else "0"
+    che_sot = (stats_rows[2]["left"] if is_che_home else stats_rows[2]["right"]) if len(stats_rows) > 2 else "0"
+
+    # P1-04: Ground post-match press narration in actual RSS headlines; use neutral phrasing if none found
+    che_quote = (
+        f"Post-match media coverage highlighted Chelsea's reaction: {rss_che[0][:120]}."
+        if rss_che else
+        "Full post-match manager remarks from the Chelsea camp are still emerging following the final whistle."
+    )
+    opp_quote = (
+        f"From the {opp_name} camp, post-match reports focused on: {rss_opp[0][:120]}."
+        if rss_opp else
+        f"Meanwhile, post-match reaction from {opp_name} centered on the key turning points across the ninety minutes."
+    )
 
     vo = [
         f"Full time at {venue}: {h} {hs}, {a} {as_}. Chelsea delivered another dramatic Premier League display under the floodlights.",
         f"The opening half set the tone early with {ev1}, keeping the contest on a knife edge before the interval.",
         f"After the break the tempo surged again with {ev2}, sparking huge noise across the packed stadium stands.",
         f"Late drama unfolded down the stretch with {ev3}, ensuring a breathless finish all the way into stoppage time.",
-        f"Speaking post-match, Chelsea's manager praised the squad's resilience and tactical discipline while reflecting on key moments.",
-        f"In the rival press conference, the opposition boss pointed to fine margins, game management, and crucial decisions.",
-        f"Looking at the numbers: {h} held {poss_l} possession with {shots_l} shots, while Chelsea answered with {shots_r} efforts and {sot_r} on target.",
-        f"At the final whistle, Chelsea's players applauded the travelling supporters as they build momentum in the Premier League table.",
+        che_quote,
+        opp_quote,
+        f"Looking at the numbers: Chelsea recorded {che_poss} possession with {che_shots} total shots and {che_sot} on target, while {opp_name} registered {opp_poss} possession and {opp_shots} shots.",
+        f"At the final whistle, Chelsea's players applauded the supporters as they look ahead to the next Premier League challenge.",
         f"Up next: {next_fixture['home_team']} face {next_fixture['away_team']} at {next_fixture['venue'].replace('VENUE: ', '')}, {next_fixture['kickoff_tw']}.",
     ]
 

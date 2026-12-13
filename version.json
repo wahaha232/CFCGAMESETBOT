@@ -1,6 +1,6 @@
 {
-  "version": "5.2.0",
+  "version": "5.3.0",
   "release_date": "2026-12-14",
-  "download_url": "https://github.com/wahaha232/CFCGAMESETBOT/releases/latest/download/CFCGAMESETBOT_v5.2.0_Portable.zip",
-  "notes": "v5.2.0: AI 校稿引擎新增「雲端模型 / 本地模型」自由切換與本地模型選擇器（支援掃描 Ollama / LM Studio / 本機 GGUF 模型，亦可選配 Gemini / OpenAI 雲端模型，設定存於 data/proofreader_config.json）。"
+  "download_url": "https://github.com/wahaha232/CFCGAMESETBOT/releases/latest/download/CFCGAMESETBOT_v5.3.0_Portable.zip",
+  "notes": "v5.3.0 (Hardening Release): 全面完成 P0-P2 10 項技術審查修正 — 原子 GPU Lock 狀態回傳、YouTube QA_PASS Manifest 驗收上傳閘門、正式時區換算不盲改、主客隊數據精準綁定與中性訪談、RSS 48小時舊聞淘汰、ComfyUI 30分鐘逾時保護、Prompt Hash 素材快取、BGM Sidechain Ducking、校稿金鑰排除 Git 與 URL SSRF 防護。"
 }

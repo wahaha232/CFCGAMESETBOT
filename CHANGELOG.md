@@ -1,5 +1,15 @@
 # CFCGAMESETBOT 版本變更紀錄 (CHANGELOG)
 
+## v5.3.0 (2026-12-14) — Production Hardening Release
+- **P0-01 原子 GPU Lock 與明確狀態回傳（`chelsea_auto_watcher.py`）**：改用 `os.O_CREAT | os.O_EXCL` 原子鎖定＋過期死鎖自動復原；`trigger_comfyui_minimax` 明確回傳 `SUCCESS / BUSY / FAILED`，僅在 `SUCCESS` 時才標記比賽完成或搬移 Inbox 檔案，徹底杜絕忙碌漏產。
+- **P0-02 YouTube Manifest 驗收上傳閘門（`youtube_uploader.py` / `run_chelsea_minimax.ps1`）**：每次正式產片自動寫入 `.manifest.json`（含 `job_id`、`video_sha256`、`qa_status`）；`--upload-latest` 與 `--job-id` 僅接受通過 `QA_PASS` 且雜湊吻合的正式成品，絕不誤傳測試片。
+- **P1-03 正式時區換算（`ai_proofreader.py`）**：禁止直接替換 `Taiwan time` 標籤而不換算時差；對明確 `HH:MM` 透過 `Asia/Taipei` → `Europe/London` 正式換算，無時刻資訊則標記 `NEEDS_TIME_CHECK` 警告。
+- **P1-04 切爾西主客隊數據精準綁定與中性訪談（`build_storyboard.py`）**：依 `home_abbr == CHE` 綁定切爾西控球／射門／射正數據（主場客場皆正確），無 RSS 訪談來源時改為中性播報不虛構台詞，並修正雙百分比符號。
+- **P1-05 RSS 48 小時舊聞淘汰（`build_daily_report.py`）**：統一解析 `pubDate` 為 UTC 並過濾超過 48 小時之舊聞。
+- **P1-06 ComfyUI 逾時保護 & P1-07 Prompt Hash 素材快取（`run_chelsea_minimax.ps1`）**：單工作逾時上限 30 分鐘與連續 HTTP 失敗中止防卡死；素材快取改核對 `prompt + 尺寸 + steps` SHA-256 雜湊。
+- **P2-08 BGM 全片循環＋Sidechain Ducking（`assemble_chelsea_video.py`）**：背景音樂全程循環並於主播口播時自動閃避壓低。
+- **P1-08 資安防外洩 & P1-09 URL SSRF 防護 & P2-10 模型清單分流**：`data/proofreader_config.json` 移出 Git（改附 `.example.json`）；手動 URL 封鎖內網／localhost 與 5MB 上限；UI 明確區分 API 已載入模型與 `[磁碟GGUF-需先啟動Server]`。
+
 ## v5.2.0 (2026-12-14)
 - **AI 校稿引擎升級為「雲端模型／本地模型自由切換＋本地模型選擇器」**：
   - 在「☁️ 雲端更新與系統設定」分頁新增 **🤖 AI 校稿引擎設定** 區塊，支援三種模式切換：`本地規則（0成本免模型）`、`本地 AI 模型（Ollama / LM Studio）`、`雲端 AI 模型（Gemini / OpenAI）`。

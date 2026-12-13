@@ -88,11 +88,48 @@ def upload_video(video_path: Path, title: str, description: str, privacy: str, t
     return vid_id
 
 
+def _sha256_file(path: Path) -> str:
+    import hashlib
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def _select_verified_manifest(uploaded_jobs: dict, job_id: str = "") -> tuple[Path | None, dict | None]:
+    """Select only an official QA_PASS job manifest whose video SHA-256 matches disk (P0-02 gate)."""
+    manifests = sorted(OUTPUT_DIR.glob("*.manifest.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+    for mp in manifests:
+        try:
+            m = json.loads(mp.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        jid = m.get("job_id", "")
+        if job_id and jid != job_id:
+            continue
+        if jid in uploaded_jobs:
+            continue
+        if m.get("qa_status") != "QA_PASS":
+            print(f"[YT GATE] Blocked {jid or mp.name}: qa_status={m.get('qa_status')} (must be QA_PASS).", flush=True)
+            continue
+        vpath = Path(m.get("video_path", ""))
+        if not vpath.exists():
+            continue
+        expected_hash = m.get("video_sha256", "")
+        if expected_hash and _sha256_file(vpath) != expected_hash:
+            print(f"[YT GATE] Blocked {jid}: SHA-256 mismatch on {vpath.name}.", flush=True)
+            continue
+        return vpath, m
+    return None, None
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--auth", action="store_true", help="Authorize YouTube OAuth2 token")
-    parser.add_argument("--video", default="", help="Path to MP4 to upload")
-    parser.add_argument("--upload-latest", action="store_true", help="Upload newest un-uploaded MP4 in output\\")
+    parser.add_argument("--video", default="", help="Explicit path to MP4 to upload (manual UI upload)")
+    parser.add_argument("--job-id", default="", help="Upload specific verified QA_PASS job_id from output/*.manifest.json")
+    parser.add_argument("--upload-latest", action="store_true", help="Upload newest verified QA_PASS manifest in output\\")
     parser.add_argument("--title", default="")
     parser.add_argument("--description", default="Automated Chelsea FC Broadcast Report | Produced with MiniMax Media Models.")
     parser.add_argument("--privacy", default="")
@@ -105,32 +142,49 @@ def main():
         print("[YT] OAuth2 授權成功！Token 已儲存至 youtube_token.json。", flush=True)
         return
 
-    uploaded = set()
+    state = {"uploaded": [], "uploaded_jobs": {}}
     if STATE_PATH.exists():
-        uploaded = set(json.loads(STATE_PATH.read_text(encoding="utf-8")).get("uploaded", []))
+        try:
+            state = json.loads(STATE_PATH.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    uploaded = set(state.get("uploaded", []))
+    uploaded_jobs = dict(state.get("uploaded_jobs", {}))
 
     target = None
+    manifest = None
     if args.video:
         target = Path(args.video)
-    elif args.upload_latest:
-        mp4s = sorted(OUTPUT_DIR.glob("*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True)
-        for p in mp4s:
-            if p.name not in uploaded:
-                target = p
-                break
+    elif args.job_id or args.upload_latest:
+        target, manifest = _select_verified_manifest(uploaded_jobs, job_id=args.job_id)
         if not target:
-            print("[YT] output 資料夾內沒有尚未上傳的新影片。", flush=True)
+            print("[YT GATE] 沒有通過 QA_PASS 且尚未上傳的正式任務 Manifest，已阻擋自動上傳（不猜測測試片）。", flush=True)
             return
 
     if not target or not target.exists():
         raise FileNotFoundError(f"找不到要上傳的影片：{target}")
 
-    title = args.title or target.stem.replace("_", " ")
+    title = args.title or (manifest.get("title") if manifest else "") or target.stem.replace("_", " ")
     privacy = args.privacy or cfg.get("privacy", "unlisted")
+    publish_at = args.publish_at or (manifest.get("publish_at", "") if manifest else "")
     tags = cfg.get("default_tags", "").split(",")
-    vid_id = upload_video(target, title, args.description, privacy, tags, cfg.get("category_id", "17"), args.publish_at)
+    vid_id = upload_video(target, title, args.description, privacy, tags, cfg.get("category_id", "17"), publish_at)
     uploaded.add(target.name)
-    STATE_PATH.write_text(json.dumps({"uploaded": sorted(uploaded), "last_id": vid_id, "last_time": datetime.now().isoformat()}, indent=2), encoding="utf-8")
+    if manifest and manifest.get("job_id"):
+        uploaded_jobs[manifest["job_id"]] = {
+            "video_id": vid_id,
+            "video_file": target.name,
+            "sha256": manifest.get("video_sha256", ""),
+            "privacy": "private" if publish_at else privacy,
+            "publish_at": publish_at,
+            "uploaded_at": datetime.now().isoformat(),
+        }
+    STATE_PATH.write_text(json.dumps({
+        "uploaded": sorted(uploaded),
+        "uploaded_jobs": uploaded_jobs,
+        "last_id": vid_id,
+        "last_time": datetime.now().isoformat(),
+    }, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
 if __name__ == "__main__":
