@@ -1,0 +1,20 @@
+# Large generated media & local runtime artifacts
+output/
+_archive/
+data/bgm/
+data/daily_reports/
+data/match_reports/
+data/history.tsv
+data/processed_matches.json
+data/gpu.lock
+data/youtube_token.json
+data/youtube_uploaded.json
+data/youtube_config.json
+*client_secrets*.json
+*.mp4
+*.wav
+*.mp3
+*.mid
+*.zip
+__pycache__/
+*.pyc

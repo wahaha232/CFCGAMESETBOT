@@ -1,0 +1,50 @@
+{
+  "timezone": "Europe/London",
+  "uk_rss": [
+    { "name": "BBC Sport (UK)", "url": "https://feeds.bbci.co.uk/sport/football/rss.xml", "keyword": "Chelsea", "limit": 5 },
+    { "name": "The Guardian (UK)", "url": "https://www.theguardian.com/football/chelsea/rss", "keyword": "", "limit": 5 }
+  ],
+  "uk_google_queries": [
+    { "name": "Sky Sports & BBC (UK)", "query": "Chelsea (site:bbc.co.uk OR site:skysports.com)", "limit": 5 },
+    { "name": "Telegraph / Times / Athletic / Standard", "query": "Chelsea (site:telegraph.co.uk OR site:thetimes.com OR site:nytimes.com/athletic OR site:standard.co.uk)", "limit": 6 }
+  ],
+  "eu_google_queries": [
+    { "name": "UEFA & European Quality Press", "query": "Chelsea (site:uefa.com OR site:lequipe.fr OR site:kicker.de)", "limit": 3 }
+  ],
+  "x_journalist_handles": [
+    "David_Ornstein",
+    "Matt_Law_DT",
+    "NizaarKinsella",
+    "FabrizioRomano",
+    "SJohnsonSport",
+    "liam_twomey",
+    "KieranGill_DM",
+    "BobbyVincentFL",
+    "ChelseaFC"
+  ],
+  "bluesky_handles": [
+    "davidornstein.bsky.social",
+    "nizaarkinsella.bsky.social",
+    "liamtwomey.bsky.social",
+    "simonjohnson.bsky.social",
+    "chelseafc.bsky.social"
+  ],
+  "bluesky_queries": [
+    { "query": "Chelsea FC", "limit": 3 }
+  ],
+  "threads_instagram_queries": [
+    { "name": "Threads / Instagram", "query": "Chelsea (site:threads.net OR site:instagram.com)", "limit": 3 }
+  ],
+  "reddit_subreddits": [
+    { "subreddit": "chelseafc", "limit": 5 }
+  ],
+  "youtube_channels": [
+    { "name": "YouTube Chelsea FC Official", "channel_id": "UCU2PacFf99vhb3hNiYDmxww", "keyword": "", "limit": 2 },
+    { "name": "YouTube Sky Sports PL", "channel_id": "UCNAf1k0yIjyGu3k9BwAg3lg", "keyword": "Chelsea", "limit": 2 }
+  ],
+  "x_insiders_query": {
+    "name": "UK Tier-1 Journalists",
+    "query": "Chelsea (\"David Ornstein\" OR \"Matt Law\" OR \"Nizaar Kinsella\" OR \"Simon Johnson\" OR \"Liam Twomey\" OR \"Kieran Gill\" OR \"Fabrizio Romano\")",
+    "limit": 4
+  }
+}
