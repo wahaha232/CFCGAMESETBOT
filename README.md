@@ -1,4 +1,4 @@
-# CFCGAMESETBOT v5.1.0 — 切爾西全自動戰報・體育新聞日報・MiniMax AI 媒體產片系統
+# CFCGAMESETBOT v5.2.0 — 切爾西全自動戰報・體育新聞日報・MiniMax AI 媒體產片系統
 
 [![Release](https://img.shields.io/github/v/release/wahaha232/CFCGAMESETBOT?color=034694&label=Official%20Release)](https://github.com/wahaha232/CFCGAMESETBOT/releases/latest)
 

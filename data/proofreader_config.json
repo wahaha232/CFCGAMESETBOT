@@ -1,0 +1,8 @@
+{
+  "provider": "local_rules",
+  "cloud_model": "gemini-2.0-flash",
+  "cloud_api_key": "",
+  "cloud_base_url": "",
+  "local_model": "qwen3vl_32b_minimax_h3-Q2_K_M.gguf",
+  "local_endpoint": "http://127.0.0.1:11434"
+}

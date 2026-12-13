@@ -1,6 +1,6 @@
 {
-  "version": "5.1.0",
+  "version": "5.2.0",
   "release_date": "2026-12-14",
-  "download_url": "https://github.com/wahaha232/CFCGAMESETBOT/releases/latest/download/CFCGAMESETBOT_v5.1.0_Portable.zip",
-  "notes": "v5.1.0: 混合動靜產片預算放寬至 120 分鐘內完工（預設 5 幕關鍵動態＋其餘靜態運鏡；日報 3 幕示意圖＋開場／結尾全動態，2 幕文字重點卡為靜態運鏡），畫質與動態感全面升級。"
+  "download_url": "https://github.com/wahaha232/CFCGAMESETBOT/releases/latest/download/CFCGAMESETBOT_v5.2.0_Portable.zip",
+  "notes": "v5.2.0: AI 校稿引擎新增「雲端模型 / 本地模型」自由切換與本地模型選擇器（支援掃描 Ollama / LM Studio / 本機 GGUF 模型，亦可選配 Gemini / OpenAI 雲端模型，設定存於 data/proofreader_config.json）。"
 }

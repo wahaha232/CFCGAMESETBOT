@@ -11,7 +11,7 @@ namespace CFCGameSetBot
 {
     public class MainForm : Form
     {
-        private const string AppVersion = "5.1.0";
+        private const string AppVersion = "5.2.0";
         private readonly string ProjectRoot;
         private readonly string CoreDir;
         private readonly string DataDir;
@@ -29,6 +29,7 @@ namespace CFCGameSetBot
         private readonly string DailyDir;
         private readonly string IconPath;
         private readonly string YtConfigPath;
+        private readonly string ProofConfigPath;
         private readonly string VersionJsonPath;
         private readonly string HistoryTsvPath;
 
@@ -76,6 +77,8 @@ namespace CFCGameSetBot
 
         // Tab 4: Cloud Update & Settings
         private TextBox txtUpdateUrl, txtComfyPort, txtGeminiKey;
+        private ComboBox cmbProofProvider, cmbLocalModel, cmbCloudModel;
+        private TextBox txtLocalEndpoint, txtCloudProofKey;
         private Label lblVersionInfo;
 
         // Tab 5: History
@@ -99,6 +102,7 @@ namespace CFCGameSetBot
             DailyDir = Path.Combine(DataDir, "daily_reports");
             IconPath = Path.Combine(CoreDir, "app_icon.ico");
             YtConfigPath = Path.Combine(DataDir, "youtube_config.json");
+            ProofConfigPath = Path.Combine(DataDir, "proofreader_config.json");
             VersionJsonPath = Path.Combine(ProjectRoot, "version.json");
             HistoryTsvPath = Path.Combine(DataDir, "history.tsv");
 
@@ -764,7 +768,46 @@ namespace CFCGameSetBot
             btnMinTray.Height = 36; btnMinTray.Location = new Point(552, 256);
             btnMinTray.Click += (s, e) => { WindowState = FormWindowState.Minimized; };
 
-            card.Controls.AddRange(new Control[] { lblVersionInfo, lblUp, txtUpdateUrl, btnCheckUp, lblPort, txtComfyPort, lblGem, txtGeminiKey, btnOpenChangelog, btnEditSources, btnMinTray });
+            // AI Proofreader Engine Settings (Cloud / Local Model Selector)
+            var sepPrf = new Label { Text = "─── 🤖 AI 校稿引擎設定（可切換雲端模型或本地模型，並指定本地模型名稱） ───", ForeColor = AccentCyan, Font = new Font("Microsoft JhengHei UI", 9.5f, FontStyle.Bold), AutoSize = true, Location = new Point(16, 312) };
+
+            var lblProv = new Label { Text = "校稿引擎模式：", AutoSize = true, Location = new Point(16, 348) };
+            cmbProofProvider = new ComboBox { Location = new Point(125, 344), Width = 285, DropDownStyle = ComboBoxStyle.DropDownList, BackColor = InputBg, ForeColor = TextLight };
+            cmbProofProvider.Items.AddRange(new object[] {
+                "本地規則（0成本免模型 · 預設）",
+                "本地 AI 模型（Ollama / LM Studio）",
+                "雲端 AI 模型（Gemini / OpenAI）"
+            });
+            cmbProofProvider.SelectedIndex = 0;
+
+            var lblLocEp = new Label { Text = "本地 API 位址：", AutoSize = true, Location = new Point(428, 348) };
+            txtLocalEndpoint = new TextBox { Location = new Point(535, 344), Width = 250, BackColor = InputBg, ForeColor = TextLight, BorderStyle = BorderStyle.FixedSingle, Text = "http://127.0.0.1:11434" };
+
+            var lblLocM = new Label { Text = "選擇本地模型：", AutoSize = true, Location = new Point(16, 386) };
+            cmbLocalModel = new ComboBox { Location = new Point(125, 382), Width = 310, DropDownStyle = ComboBoxStyle.DropDown, BackColor = InputBg, ForeColor = TextLight };
+            cmbLocalModel.Items.AddRange(new object[] { "qwen3vl_32b_minimax_h3-Q2_K_M.gguf", "qwen2.5:7b", "qwen2.5:14b", "llama3.1:8b", "gemma2:9b", "deepseek-r1:8b" });
+            cmbLocalModel.Text = "qwen3vl_32b_minimax_h3-Q2_K_M.gguf";
+
+            var btnScanLoc = MakeMiniBtn("🔄 掃描本地模型 (Ollama / LM Studio / GGUF)", ChelseaBlue, 310);
+            btnScanLoc.Height = 28; btnScanLoc.Location = new Point(448, 381);
+            btnScanLoc.Click += (s, e) => ScanLocalProofModels();
+
+            var lblCldM = new Label { Text = "選擇雲端模型：", AutoSize = true, Location = new Point(16, 424) };
+            cmbCloudModel = new ComboBox { Location = new Point(125, 420), Width = 220, DropDownStyle = ComboBoxStyle.DropDown, BackColor = InputBg, ForeColor = TextLight };
+            cmbCloudModel.Items.AddRange(new object[] { "gemini-2.0-flash", "gemini-2.5-flash", "gemini-2.5-pro", "gpt-4o-mini", "gpt-4o" });
+            cmbCloudModel.Text = "gemini-2.0-flash";
+
+            var lblCldK = new Label { Text = "雲端 API Key (留空則沿用上方 Gemini Key)：", AutoSize = true, Location = new Point(360, 424) };
+            txtCloudProofKey = new TextBox { Location = new Point(640, 420), Width = 245, BackColor = InputBg, ForeColor = TextLight, BorderStyle = BorderStyle.FixedSingle, UseSystemPasswordChar = true };
+
+            var btnSaveProof = MakeMiniBtn("💾 儲存 AI 校稿引擎設定", AccentGreen, 220);
+            btnSaveProof.Height = 34; btnSaveProof.Location = new Point(16, 460);
+            btnSaveProof.Click += (s, e) => SaveProofConfig();
+
+            card.Controls.AddRange(new Control[] {
+                lblVersionInfo, lblUp, txtUpdateUrl, btnCheckUp, lblPort, txtComfyPort, lblGem, txtGeminiKey, btnOpenChangelog, btnEditSources, btnMinTray,
+                sepPrf, lblProv, cmbProofProvider, lblLocEp, txtLocalEndpoint, lblLocM, cmbLocalModel, btnScanLoc, lblCldM, cmbCloudModel, lblCldK, txtCloudProofKey, btnSaveProof
+            });
             page.Controls.Add(card);
             return page;
         }
@@ -820,8 +863,94 @@ namespace CFCGameSetBot
                     if (mFetch.Success) txtDailyFetchTime.Text = mFetch.Groups[1].Value;
                     if (mBuild.Success) txtDailyBuildTime.Text = mBuild.Groups[1].Value;
                 }
+                if (File.Exists(ProofConfigPath))
+                {
+                    string pj = File.ReadAllText(ProofConfigPath, Encoding.UTF8);
+                    var mProv = Regex.Match(pj, "\"provider\"\\s*:\\s*\"([^\"]*)\"");
+                    var mLocM = Regex.Match(pj, "\"local_model\"\\s*:\\s*\"([^\"]*)\"");
+                    var mLocE = Regex.Match(pj, "\"local_endpoint\"\\s*:\\s*\"([^\"]*)\"");
+                    var mCldM = Regex.Match(pj, "\"cloud_model\"\\s*:\\s*\"([^\"]*)\"");
+                    var mCldK = Regex.Match(pj, "\"cloud_api_key\"\\s*:\\s*\"([^\"]*)\"");
+                    if (mProv.Success && cmbProofProvider != null)
+                    {
+                        string pv = mProv.Groups[1].Value;
+                        cmbProofProvider.SelectedIndex = pv == "local_llm" ? 1 : (pv == "cloud_llm" ? 2 : 0);
+                    }
+                    if (mLocM.Success && cmbLocalModel != null) cmbLocalModel.Text = mLocM.Groups[1].Value;
+                    if (mLocE.Success && txtLocalEndpoint != null) txtLocalEndpoint.Text = mLocE.Groups[1].Value;
+                    if (mCldM.Success && cmbCloudModel != null) cmbCloudModel.Text = mCldM.Groups[1].Value;
+                    if (mCldK.Success && txtCloudProofKey != null) txtCloudProofKey.Text = mCldK.Groups[1].Value;
+                }
             }
             catch { }
+        }
+
+        private void ScanLocalProofModels()
+        {
+            int found = 0;
+            string ep = txtLocalEndpoint.Text.Trim().TrimEnd('/');
+            try
+            {
+                using (var wc = new WebClient { Encoding = Encoding.UTF8 })
+                {
+                    string url = ep.EndsWith("/v1") ? (ep + "/models") : (ep + "/api/tags");
+                    string body = wc.DownloadString(url);
+                    foreach (Match m in Regex.Matches(body, "\"(?:name|id)\"\\s*:\\s*\"([^\"]+)\""))
+                    {
+                        string modelName = m.Groups[1].Value;
+                        if (!cmbLocalModel.Items.Contains(modelName))
+                        {
+                            cmbLocalModel.Items.Insert(0, modelName);
+                            found++;
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            // Also scan local GGUF text/LLM files in G:\MINI MAX and ComfyUI models
+            string[] scanDirs = { @"G:\MINI MAX", @"G:\ComfyUI\ComfyUI\models\text_encoders", @"G:\ComfyUI\ComfyUI\models\LLM" };
+            foreach (string d in scanDirs)
+            {
+                if (!Directory.Exists(d)) continue;
+                try
+                {
+                    foreach (string f in Directory.GetFiles(d, "*.gguf", SearchOption.AllDirectories))
+                    {
+                        string fn = Path.GetFileName(f);
+                        if (fn.IndexOf("qwen", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            fn.IndexOf("llama", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            fn.IndexOf("gemma", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            fn.IndexOf("deepseek", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            if (!cmbLocalModel.Items.Contains(fn))
+                            {
+                                cmbLocalModel.Items.Add(fn);
+                                found++;
+                            }
+                        }
+                    }
+                }
+                catch { }
+            }
+            if (cmbLocalModel.Items.Count > 0 && found > 0) cmbLocalModel.SelectedIndex = 0;
+            AppendLog("已掃描本地校稿模型（新增偵測 " + found + " 個模型，共 " + cmbLocalModel.Items.Count + " 個可選）。", AccentCyan);
+        }
+
+        private void SaveProofConfig()
+        {
+            string prov = cmbProofProvider.SelectedIndex == 1 ? "local_llm" : (cmbProofProvider.SelectedIndex == 2 ? "cloud_llm" : "local_rules");
+            string cldKey = string.IsNullOrWhiteSpace(txtCloudProofKey.Text) ? txtGeminiKey.Text.Trim() : txtCloudProofKey.Text.Trim();
+            Func<string, string> esc = v => (v ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"");
+            string json = "{\n" +
+                "  \"provider\": \"" + esc(prov) + "\",\n" +
+                "  \"cloud_model\": \"" + esc(cmbCloudModel.Text.Trim()) + "\",\n" +
+                "  \"cloud_api_key\": \"" + esc(cldKey) + "\",\n" +
+                "  \"cloud_base_url\": \"\",\n" +
+                "  \"local_model\": \"" + esc(cmbLocalModel.Text.Trim()) + "\",\n" +
+                "  \"local_endpoint\": \"" + esc(txtLocalEndpoint.Text.Trim()) + "\"\n}";
+            File.WriteAllText(ProofConfigPath, json, new UTF8Encoding(false));
+            AppendLog("已儲存 AI 校稿引擎設定（模式：" + prov + "｜本地：" + cmbLocalModel.Text.Trim() + "｜雲端：" + cmbCloudModel.Text.Trim() + "）", Color.LightGreen);
         }
 
         private void SaveYtConfig()
