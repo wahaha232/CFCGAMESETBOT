@@ -32,9 +32,10 @@ VOICE_STYLE = (
 )
 
 STUDIO_STYLE_BASE = (
-    "16:9 widescreen modern British TV sports news broadcast studio illustration, clean crisp editorial broadcast art style, "
-    "sleek Chelsea royal-blue (#034694) and silver-white newsroom desk, soft studio rim lighting, "
-    "clean lower-third breaking-news ticker bar, subtle 'LIVE · LONDON' corner bug, "
+    "16:9 widescreen minimalist hand-drawn black-ink whiteboard dot-grid stickman comic illustration, "
+    "clean white dotted-grid paper background, bold black marker stickman characters with flat Chelsea royal-blue (#034694) accents, "
+    "strictly 2D cartoon whiteboard stickman style, NO photorealistic humans, NO 3D, "
+    "STRICTLY NO TEXT, NO LETTERS, NO WORDS, NO NUMBERS anywhere in the image (leave clean blank white dot-grid space on the right two-thirds for broadcast overlay), "
     "no copyrighted club crests, no sponsor logos, no real network logos."
 )
 
@@ -483,8 +484,8 @@ def build_daily_report(out_dir: Path = DAILY_DIR, slot: str = "") -> tuple[Path,
             "overlay": "std",
             "subtitle": f"Good day and welcome live to our London sports studio! This is Chelsea Daily Sports News for {date_spoken}. Over the next ten minutes, we bring you the five biggest Chelsea headlines from Britain's most trusted football media and club insiders, with a full two-minute broadcast breakdown of every story.",
             "action": "reporter",
-            "img_prompt": f"{STUDIO_STYLE_BASE} Wide studio establishing shot of a poised British female sports news anchor in a tailored royal-blue blazer seated behind a sleek curved glass-and-blue news desk, large curved LED studio backdrop screen displaying 'CHELSEA DAILY SPORTS NEWS · TOP 5' with glowing football pitch wireframe graphics, crisp broadcast desk monitor.",
-            "vid_prompt": f"Smooth TV sports broadcast camera slow push-in starting from <Picture 1>. British female sports news anchor smiles warmly at the camera, gesturing professionally with her hands as studio LED graphics shimmer gently behind her. {VOICE_STYLE}",
+            "img_prompt": f"{STUDIO_STYLE_BASE} Cheerful British female stickman sports reporter wearing a Chelsea royal-blue scarf standing on the LEFT third of the frame holding a pointer toward the clean blank right-hand dot-grid area, cute hand-drawn football doodle beside her desk.",
+            "vid_prompt": f"Smooth 2D hand-drawn whiteboard stickman animation starting from <Picture 1>. Keep exact crisp black-ink stickman style on white dot-grid background with NO photorealistic humans and NO text. The stickman reporter gently waves her pointer toward the blank right side with a steady friendly smile (no talking-head lip movement). {VOICE_STYLE}",
         }
     ]
 
@@ -497,17 +498,13 @@ def build_daily_report(out_dir: Path = DAILY_DIR, slot: str = "") -> tuple[Path,
         pres_mode = "text_card" if is_text_card else "diagram"
         if is_text_card:
             img_p = (
-                f"{STUDIO_STYLE_BASE} Medium broadcast shot of the British female sports news anchor in a royal-blue blazer "
-                f"on the left side of the desk, while the right two-thirds displays a crisp high-contrast TV Sports News "
-                f"TEXT GRAPHIC BOARD with clean bold headline banner and bullet-point summary card for story {idx}: {topic_short}, "
-                f"clean typographic broadcast layout, blue-and-white lower-third news ticker at the bottom."
+                f"{STUDIO_STYLE_BASE} British female stickman sports anchor in a royal-blue scarf seated at a small hand-drawn desk "
+                f"on the LEFT third of the frame gesturing cleanly toward the right; keep the right two-thirds completely empty clean white dot-grid background for crisp text overlay."
             )
         else:
             img_p = (
-                f"{STUDIO_STYLE_BASE} Medium broadcast shot of the British female sports news anchor in a royal-blue blazer "
-                f"seated at the left side of the news desk presenting story {idx}, with a large glowing Over-The-Shoulder (OTS) "
-                f"ILLUSTRATION DIAGRAM monitor on the right visually depicting: {topic_short}, "
-                f"clean headline banner and blue lower-third news ticker at the bottom."
+                f"{STUDIO_STYLE_BASE} On the LEFT third of the frame, draw a cute hand-drawn Chelsea royal-blue stickman football action doodle "
+                f"related to: {topic_short}, with a smiling stickman presenter pointing toward the right; keep the right two-thirds completely clean blank dot-grid space for news graphic overlay."
             )
         shots.append({
             "name": f"{idx+1:02d}_news_desk_story_{idx}",
@@ -522,7 +519,7 @@ def build_daily_report(out_dir: Path = DAILY_DIR, slot: str = "") -> tuple[Path,
             "overlay": "std",
             "subtitle": script_2m,
             "img_prompt": img_p,
-            "vid_prompt": f"Smooth TV sports news studio shot starting from <Picture 1>. British female sports anchor delivers the headline naturally with poised broadcast hand gestures and subtle head movement while the studio screen stays crisp and steady. {VOICE_STYLE}",
+            "vid_prompt": f"Smooth 2D hand-drawn whiteboard stickman comic animation starting from <Picture 1>. Keep exact crisp black-ink stickman style on white dot-grid background with NO photorealistic humans. The stickman sports anchor gestures naturally while presenting the story. {VOICE_STYLE}",
         })
 
     shots.append({
@@ -534,8 +531,8 @@ def build_daily_report(out_dir: Path = DAILY_DIR, slot: str = "") -> tuple[Path,
         "overlay": "fixture",
         "subtitle": f"That wraps up our ten-minute Chelsea Daily Sports News bulletin from London for {date_spoken}. Thank you for joining us at the sports desk — subscribe and stay tuned for our next live matchday report straight from Stamford Bridge!",
         "action": "reporter",
-        "img_prompt": f"{STUDIO_STYLE_BASE} Wide closing studio shot of the British female sports news anchor smiling and gathering her cue cards at the sleek royal-blue sports desk, studio background screen displaying 'CHELSEA DAILY SPORTS NEWS · STAY TUNED' and London skyline silhouette.",
-        "vid_prompt": f"Smooth TV broadcast slow pull-back shot starting from <Picture 1>. British female sports news anchor signs off warmly at the London sports desk as studio lights glow softly. {VOICE_STYLE}",
+        "img_prompt": f"{STUDIO_STYLE_BASE} Wide closing studio shot of the British female stickman sports anchor smiling and waving a royal-blue scarf at the hand-drawn sports desk, whiteboard backdrop displaying 'CHELSEA DAILY SPORTS NEWS · STAY TUNED' with a cute Stamford Bridge doodle.",
+        "vid_prompt": f"Smooth 2D hand-drawn whiteboard stickman animation starting from <Picture 1>. Keep exact crisp black-ink stickman style on white dot-grid background with NO photorealistic humans. The stickman anchor waves cheerfully to sign off. {VOICE_STYLE}",
     })
 
     sb = {

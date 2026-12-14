@@ -1,12 +1,9 @@
-<#
-One-click installer for Windows Task Scheduler:
-  1) ChelseaAutoESPNPoll : Runs every 30 minutes to detect newly finished Chelsea matches,
-                           generate .txt + storyboard.json, and trigger ComfyUI MiniMax.
-  2) ChelseaAutoInbox    : Runs at user logon to continuously watch G:\ComfyUI\match_reports\inbox\*.txt
-                           and trigger ComfyUI MiniMax whenever you drop a text file in.
-#>
-param(
+﻿param(
     [switch]$WithTelegram,
+    [switch]$SkipDailyOnMatchday,
+    [string]$DailyFetchTime = "15:30",
+    [string]$DailyBuildTime = "16:00",
+    [string]$DailyUploadTime = "18:00",
     [switch]$Uninstall
 )
 
@@ -15,35 +12,51 @@ $CoreDir = $PSScriptRoot
 $ProjectRoot = Split-Path -Parent $CoreDir
 $PythonExe = "G:\ComfyUI\python_embeded\python.exe"
 $WatcherPy = Join-Path $CoreDir "chelsea_auto_watcher.py"
-$TgFlag = if ($WithTelegram) { "--telegram" } else { "" }
+$YoutubePy = Join-Path $CoreDir "youtube_uploader.py"
+
+$AllTasks = @(
+    "ChelseaAutoESPNPoll",
+    "ChelseaAutoInbox",
+    "ChelseaAutoDailyReport",
+    "ChelseaDaily_1_Fetch",
+    "ChelseaDaily_2_Build",
+    "ChelseaDaily_3_UploadYT"
+)
 
 if ($Uninstall) {
-    Unregister-ScheduledTask -TaskName "ChelseaAutoESPNPoll" -Confirm:$false -ErrorAction SilentlyContinue
-    Unregister-ScheduledTask -TaskName "ChelseaAutoInbox" -Confirm:$false -ErrorAction SilentlyContinue
-    Unregister-ScheduledTask -TaskName "ChelseaAutoDailyReport" -Confirm:$false -ErrorAction SilentlyContinue
-    Write-Host "Removed ChelseaAutoESPNPoll, ChelseaAutoInbox, and ChelseaAutoDailyReport scheduled tasks." -ForegroundColor Yellow
+    foreach ($tn in $AllTasks) {
+        Unregister-ScheduledTask -TaskName $tn -Confirm:$false -ErrorAction SilentlyContinue
+    }
+    Write-Host "已移除所有 CFCGAMESETBOT Windows 自動排程。" -ForegroundColor Yellow
     exit 0
 }
 
-# 1) Every 30 min ESPN post-match auto-detector
-$actEspn = New-ScheduledTaskAction -Execute $PythonExe -Argument "`"$WatcherPy`" --mode poll-espn --once $TgFlag" -WorkingDirectory $ProjectRoot
-$trigEspn = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 30)
-$setEspn = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 4)
-Register-ScheduledTask -TaskName "ChelseaAutoESPNPoll" -Action $actEspn -Trigger $trigEspn -Settings $setEspn -Force | Out-Null
+$tgFlag = if ($WithTelegram) { " --telegram" } else { "" }
+$skipFlag = if ($SkipDailyOnMatchday) { " --skip-matchday" } else { "" }
+$settings = New-ScheduledTaskSettingsSet `
+    -AllowStartIfOnBatteries `
+    -DontStopIfGoingOnBatteries `
+    -StartWhenAvailable `
+    -ExecutionTimeLimit (New-TimeSpan -Hours 4)
 
-# 2) Logon folder watcher for data\match_reports\inbox\*.txt
-$actInbox = New-ScheduledTaskAction -Execute $PythonExe -Argument "`"$WatcherPy`" --mode watch-inbox $TgFlag" -WorkingDirectory $ProjectRoot
-$trigInbox = New-ScheduledTaskTrigger -AtLogOn
-$setInbox = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Days 365)
-Register-ScheduledTask -TaskName "ChelseaAutoInbox" -Action $actInbox -Trigger $trigInbox -Settings $setInbox -Force | Out-Null
+# 1) Matchday ESPN Poll (every 30 min)
+$aPoll = New-ScheduledTaskAction -Execute $PythonExe -Argument "`"$WatcherPy`" --mode poll-espn --once$tgFlag" -WorkingDirectory $ProjectRoot
+$tPoll = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 30) -RepetitionDuration (New-TimeSpan -Days 3650)
+Register-ScheduledTask -TaskName "ChelseaAutoESPNPoll" -Action $aPoll -Trigger $tPoll -Settings $settings -Force | Out-Null
 
-# 3) Daily 08:00 AM Chelsea UK Tier-1 Media + Social Daily Report (auto-skips on Chelsea matchdays!)
-$actDaily = New-ScheduledTaskAction -Execute $PythonExe -Argument "`"$WatcherPy`" --mode daily-report --once --skip-matchday $TgFlag" -WorkingDirectory $ProjectRoot
-$trigDaily = New-ScheduledTaskTrigger -Daily -At "08:00"
-$setDaily = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 4)
-Register-ScheduledTask -TaskName "ChelseaAutoDailyReport" -Action $actDaily -Trigger $trigDaily -Settings $setDaily -Force | Out-Null
+# 2) Inbox Watcher (data\match_reports\inbox\)
+$aInbox = New-ScheduledTaskAction -Execute $PythonExe -Argument "`"$WatcherPy`" --mode watch-inbox$tgFlag" -WorkingDirectory $ProjectRoot
+$tInbox = New-ScheduledTaskTrigger -AtLogOn
+Register-ScheduledTask -TaskName "ChelseaAutoInbox" -Action $aInbox -Trigger $tInbox -Settings $settings -Force | Out-Null
 
-Write-Host "Registered all 3 Windows Scheduled Tasks:" -ForegroundColor Green
-Write-Host "  1) ChelseaAutoESPNPoll    (every 30 min -> auto-detect Chelsea FT & build MiniMax video)" -ForegroundColor Cyan
-Write-Host "  2) ChelseaAutoInbox       (watches G:\CFCGAMESETBOT\match_reports\inbox\*.txt)" -ForegroundColor Cyan
-Write-Host "  3) ChelseaAutoDailyReport (daily 08:00 -> UK/EU media + Reddit/X daily report & MiniMax video)" -ForegroundColor Cyan
+# 3) Daily 3-Stage Sports News Schedule (Fetch -> Build-Only -> Upload daily QA_PASS)
+$aD1 = New-ScheduledTaskAction -Execute $PythonExe -Argument "`"$WatcherPy`" --mode daily-report --once --dry-run$skipFlag" -WorkingDirectory $ProjectRoot
+Register-ScheduledTask -TaskName "ChelseaDaily_1_Fetch" -Action $aD1 -Trigger (New-ScheduledTaskTrigger -Daily -At $DailyFetchTime) -Settings $settings -Force | Out-Null
+
+$aD2 = New-ScheduledTaskAction -Execute $PythonExe -Argument "`"$WatcherPy`" --mode daily-report --once --build-only$tgFlag$skipFlag" -WorkingDirectory $ProjectRoot
+Register-ScheduledTask -TaskName "ChelseaDaily_2_Build" -Action $aD2 -Trigger (New-ScheduledTaskTrigger -Daily -At $DailyBuildTime) -Settings $settings -Force | Out-Null
+
+$aD3 = New-ScheduledTaskAction -Execute $PythonExe -Argument "`"$YoutubePy`" --upload-latest --job-type daily --non-interactive" -WorkingDirectory $ProjectRoot
+Register-ScheduledTask -TaskName "ChelseaDaily_3_UploadYT" -Action $aD3 -Trigger (New-ScheduledTaskTrigger -Daily -At $DailyUploadTime) -Settings $settings -Force | Out-Null
+
+Write-Host "已統一註冊 CFCGAMESETBOT 排程（ESPN 30分輪詢 + data\match_reports\inbox 監控 + 每日三段 $DailyFetchTime/$DailyBuildTime/$DailyUploadTime）。" -ForegroundColor Green

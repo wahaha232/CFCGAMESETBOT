@@ -1,5 +1,14 @@
 # CFCGAMESETBOT 版本變更紀錄 (CHANGELOG)
 
+## v5.4.0 (2026-12-14) — Whiteboard Stickman Daily + P0/P1 Full Hardening Release
+- **每日日報回歸「白板點陣火柴人體育新聞主播台」＋ 提速至 ~50 分鐘完工**：
+  - `build_daily_report.py` 全面鎖定白板點陣手繪火柴人風格（禁止真人與 3D）；`run_chelsea_minimax.ps1` 預設 `1024×576 / 4 steps` ＋ `MaxDynamicShots = 2`（開場＋Top 1 動態，其餘靜態運鏡），總耗時從 156 分鐘壓縮至約 **45～55 分鐘**。
+- **P0-1 / P0-2 QA 閘門嚴格化與 LLM 事實防漂移**：校稿跳過預設 `QA_UNCHECKED`、失敗標 `QA_FAIL` 阻擋自動上架；LLM 潤稿若改動任何比分／數字立即自動退回原稿；支援 `--no-fix` 乾跑與全品牌上下文商標濾除。
+- **P0-3 每日三段排程真正串接**：第 2 段新增 `--build-only` 直接沿用第 1 段分鏡；Manifest 新增 `job_type`（`daily`/`match`/`url`），第 3 段上傳僅接受 `QA_PASS` 之 `daily` 正式片。
+- **P0-4 / P0-5 統一原子 GPU 鎖＋Windows `OpenProcess`**：`run_chelsea_minimax.ps1` 統一取鎖防爆顯存，Python 改用 `OpenProcess` 安全檢查 PID 存活（不再誤送 `CTRL_C_EVENT`）。
+- **P1 全數修正**：ESPN 補查歐冠／歐協聯／足總盃／聯賽盃（P1-1）；失敗比賽上限 3 次（P1-2）；Inbox 先檢鎖再建分鏡（P1-3）；影音片段加 `.clip.hash` 比對（P1-4）；Telegram 超過 48MB 自動改傳縮圖＋摘要並檢查 `ok` 回傳（P1-5）；排程加 `-StartWhenAvailable` 並統一 `install_task_scheduler.ps1`（P1-6/P1-7）；YouTube `next_chunk()` 指數退避重試＋`--non-interactive`（P1-8）；C# 補 `PYTHONUTF8=1` 防中文亂碼、防連點重複執行與 `-EncodedCommand`（P1-9/P1-10/P2-1）。
+- **P2 資安與自動化**：Gemini Key 改用 `x-goog-api-key` 標頭與環境變數傳遞（P2-2）、SSRF 轉址逐跳重驗（P2-4）、狀態檔原子寫入（P2-5）、新增 GitHub Actions CI（`.github/workflows/ci.yml`，P2-7）。
+
 ## v5.3.0 (2026-12-14) — Production Hardening Release
 - **P0-01 原子 GPU Lock 與明確狀態回傳（`chelsea_auto_watcher.py`）**：改用 `os.O_CREAT | os.O_EXCL` 原子鎖定＋過期死鎖自動復原；`trigger_comfyui_minimax` 明確回傳 `SUCCESS / BUSY / FAILED`，僅在 `SUCCESS` 時才標記比賽完成或搬移 Inbox 檔案，徹底杜絕忙碌漏產。
 - **P0-02 YouTube Manifest 驗收上傳閘門（`youtube_uploader.py` / `run_chelsea_minimax.ps1`）**：每次正式產片自動寫入 `.manifest.json`（含 `job_id`、`video_sha256`、`qa_status`）；`--upload-latest` 與 `--job-id` 僅接受通過 `QA_PASS` 且雜湊吻合的正式成品，絕不誤傳測試片。

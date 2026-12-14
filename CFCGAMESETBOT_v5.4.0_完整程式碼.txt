@@ -1,44 +1,45 @@
 ﻿================================================================================
-  CFCGAMESETBOT v5.3.0 (Production Hardening Release) — 完整程式碼總集
-  匯出時間: 2026-12-14 02:12:41
-  收錄檔案數: 25
+  CFCGAMESETBOT v5.4.0 (Whiteboard Stickman Daily + P0/P1 Hardening) — 完整程式碼總集
+  匯出時間: 2026-12-14 21:55:19
+  收錄檔案數: 26
 ================================================================================
 
 【檔案目錄索引】
  1. version.json
  2. .gitignore
- 3. data\sources.json
- 4. data\proofreader_config.example.json
- 5. core\ai_proofreader.py
- 6. core\assemble_12scenes_5min.py
- 7. core\assemble_chelsea_video.py
- 8. core\build_daily_report.py
- 9. core\build_storyboard.py
-10. core\CFCGAMESETBOT.cs
-11. core\chelsea_auto_watcher.py
-12. core\fix_scenes_03_09_and_bgm.ps1
-13. core\gen_pl_bgm_minimax_music3.ps1
-14. core\install_task_scheduler.ps1
-15. core\media_studio_runner.py
-16. core\render_static_clip.py
-17. core\run_chelsea_minimax.ps1
-18. core\run_daily_slot_experiment.ps1
-19. core\stickman_animator.py
-20. core\url_to_video_pipeline.py
-21. core\youtube_uploader.py
-22. core\yt_bgm_to_midi_and_mix.py
-23. data\templates\01_切爾西白板火柴人_生圖風格(無隊徽盈利安全版).tpl
-24. data\templates\02_切爾西白板火柴人_圖生影片I2V.tpl
-25. data\templates\03_英超賽後新聞_MiniMax純器樂配樂.tpl
+ 3. .github\workflows\ci.yml
+ 4. data\sources.json
+ 5. data\proofreader_config.example.json
+ 6. core\ai_proofreader.py
+ 7. core\assemble_12scenes_5min.py
+ 8. core\assemble_chelsea_video.py
+ 9. core\build_daily_report.py
+10. core\build_storyboard.py
+11. core\CFCGAMESETBOT.cs
+12. core\chelsea_auto_watcher.py
+13. core\fix_scenes_03_09_and_bgm.ps1
+14. core\gen_pl_bgm_minimax_music3.ps1
+15. core\install_task_scheduler.ps1
+16. core\media_studio_runner.py
+17. core\render_static_clip.py
+18. core\run_chelsea_minimax.ps1
+19. core\run_daily_slot_experiment.ps1
+20. core\stickman_animator.py
+21. core\url_to_video_pipeline.py
+22. core\youtube_uploader.py
+23. core\yt_bgm_to_midi_and_mix.py
+24. data\templates\01_切爾西白板火柴人_生圖風格(無隊徽盈利安全版).tpl
+25. data\templates\02_切爾西白板火柴人_圖生影片I2V.tpl
+26. data\templates\03_英超賽後新聞_MiniMax純器樂配樂.tpl
 
 ################################################################################
 # FILE: version.json
 ################################################################################
 {
-  "version": "5.3.0",
+  "version": "5.4.0",
   "release_date": "2026-12-14",
-  "download_url": "https://github.com/wahaha232/CFCGAMESETBOT/releases/latest/download/CFCGAMESETBOT_v5.3.0_Portable.zip",
-  "notes": "v5.3.0 (Hardening Release): 全面完成 P0-P2 10 項技術審查修正 — 原子 GPU Lock 狀態回傳、YouTube QA_PASS Manifest 驗收上傳閘門、正式時區換算不盲改、主客隊數據精準綁定與中性訪談、RSS 48小時舊聞淘汰、ComfyUI 30分鐘逾時保護、Prompt Hash 素材快取、BGM Sidechain Ducking、校稿金鑰排除 Git 與 URL SSRF 防護。"
+  "download_url": "https://github.com/wahaha232/CFCGAMESETBOT/releases/latest/download/CFCGAMESETBOT_v5.4.0_Portable.zip",
+  "notes": "v5.4.0: 全面完成二輪審查 P0-1~P0-5、P1-1~P1-10 與多項 P2 強化（QA 閘門嚴格化、LLM 數字防漂移、每日三段排程 --build-only 與 job_type 串接、統一原子 GPU 鎖、Windows OpenProcess 存活檢查、ESPN 全賽事盃賽支援、片段 Hash 快取、Telegram 48MB 智慧降級推播、YouTube 上傳重試與背景 fail-fast、PYTHONUTF8 防亂碼、GitHub Actions CI），並將每日日報改回「白板火柴人體育新聞主播台」＋ 1024×576/4steps ＋ 預設 2 幕動態（總耗時壓進 ~50 分鐘內）。"
 }
 
 
@@ -67,6 +68,64 @@ graphify-out/
 *.zip
 __pycache__/
 *.pyc
+
+
+################################################################################
+# FILE: .github\workflows\ci.yml
+################################################################################
+name: CFCGAMESETBOT CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Python Syntax & Regression Tests
+        shell: pwsh
+        run: |
+          python -c "
+          import py_compile, sys, tempfile
+          from pathlib import Path
+          sys.path.insert(0, 'core')
+          for f in sorted(Path('core').glob('*.py')):
+              py_compile.compile(str(f), doraise=True)
+          import ai_proofreader as pr
+          assert pr._check_llm_factual_integrity('Chelsea 3-3 City', 'Chelsea drew 3-3 with City')
+          assert not pr._check_llm_factual_integrity('Chelsea 3-3 City', 'Chelsea won 4-2 against City')
+          t, _ = pr.clean_spoken_script('Kickoff 20:00 Taiwan time')
+          assert '12:00' in t or '13:00' in t
+          import url_to_video_pipeline as up
+          for bad in ('http://127.0.0.1/x', 'http://localhost/y'):
+              try:
+                  up._validate_public_url(bad)
+                  raise AssertionError('SSRF bypass')
+              except ValueError:
+                  pass
+          print('ALL CI PYTHON CHECKS PASSED')
+          "
+
+      - name: Compile C# WinForms Desktop UI
+        shell: pwsh
+        run: |
+          $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          & $csc /nologo /target:winexe /optimize+ /utf8output `
+            /win32icon:core\app_icon.ico `
+            /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Net.Http.dll `
+            /out:CFCGAMESETBOT_ci_test.exe core\CFCGAMESETBOT.cs
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Write-Host 'C# COMPILE PASSED'
 
 
 ################################################################################
@@ -164,12 +223,12 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = PROJECT_ROOT / "data" / "proofreader_config.json"
 
 BANNED_LOGO_PATTERNS = [
-    (r"\bNike\s+logo\b", "clean unmarked kit"),
-    (r"\bThree\s+logo\b", "clean unmarked backdrop"),
-    (r"\bAdidas\s+logo\b", "clean unmarked kit"),
-    (r"\bEtihad\s+logo\b", "blurred neutral stadium backdrop"),
-    (r"\bSky\s+Sports\s+logo\b", "clean studio broadcast graphic"),
-    (r"\bBBC\s+logo\b", "clean studio broadcast graphic"),
+    (r"\bNike(?:\s+(?:logo|kit|swoosh|jersey|sponsor))?\b", "clean unmarked athletic"),
+    (r"\bThree(?:\s+(?:logo|sponsor|mobile))?\b", "clean unmarked"),
+    (r"\bAdidas(?:\s+(?:logo|kit|stripes|jersey))?\b", "clean unmarked athletic"),
+    (r"\bEtihad(?:\s+(?:logo|airways|sponsor))?\b", "neutral blurred"),
+    (r"\bSky\s+Sports(?:\s+logo)?\b", "sports news studio"),
+    (r"\bBBC(?:\s+(?:Sport|logo))?\b", "British sports desk"),
 ]
 
 ACTION_KEYWORDS = ("goal", "striker", "header", "corner kick", "goalkeeper", "penalty", "volley", "bicycle kick", "free-kick", "shooting a football")
@@ -280,17 +339,29 @@ def call_local_llm(script: str, model: str, endpoint: str) -> tuple[str | None, 
         return None, f"Local AI ({model} @ {ep}) unavailable ({type(e).__name__}); kept rule-based QA."
 
 
+def _extract_numbers(text: str) -> list[str]:
+    return re.findall(r"\b\d+(?:[.:-]\d+)?%?\b", text or "")
+
+
+def _check_llm_factual_integrity(original: str, polished: str) -> bool:
+    """P0-2: Reject LLM polish if it altered any numeric facts (scores, minutes, dates, stats)."""
+    return _extract_numbers(original) == _extract_numbers(polished)
+
+
 def call_cloud_llm(script: str, model: str, api_key: str, base_url: str = "") -> tuple[str | None, str]:
-    """Call Google Gemini or OpenAI / OpenAI-compatible Cloud LLM."""
+    """Call Google Gemini (via x-goog-api-key header, P2-2) or OpenAI / OpenAI-compatible Cloud LLM."""
     key = (api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("OPENAI_API_KEY") or "").strip()
     if not key or len(script) < 35:
         return None, "Cloud AI selected but API key is empty; kept rule-based QA."
     m = (model or "gemini-2.0-flash").strip()
     try:
         if m.lower().startswith("gemini") and not base_url:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={key}"
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent"
             payload = json.dumps({"contents": [{"parts": [{"text": POLISH_PROMPT_PREFIX + script}]}]}).encode("utf-8")
-            req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
+            req = urllib.request.Request(url, data=payload, headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": key,
+            })
             with urllib.request.urlopen(req, timeout=30) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             out = data["candidates"][0]["content"]["parts"][0]["text"].strip()
@@ -359,13 +430,19 @@ def proofread_storyboard(sb_path: Path, apply_fix: bool = True, provider_overrid
         if provider == "local_llm":
             polished, note = call_local_llm(sub_new, local_model, cfg.get("local_endpoint", "http://127.0.0.1:11434"))
             if polished:
-                sub_new = polished
+                if _check_llm_factual_integrity(sub_new, polished):
+                    sub_new = polished
+                else:
+                    note = f"WARNING [FACT_DRIFT]: Local AI ({local_model}) altered numbers/scores; reverted to original script."
             if note:
                 shot_notes.append(note)
         elif provider == "cloud_llm":
             polished, note = call_cloud_llm(sub_new, cloud_model, cfg.get("cloud_api_key", ""), cfg.get("cloud_base_url", ""))
             if polished:
-                sub_new = polished
+                if _check_llm_factual_integrity(sub_new, polished):
+                    sub_new = polished
+                else:
+                    note = f"WARNING [FACT_DRIFT]: Cloud AI ({cloud_model}) altered numbers/scores; reverted to original script."
             if note:
                 shot_notes.append(note)
 
@@ -392,13 +469,14 @@ def proofread_storyboard(sb_path: Path, apply_fix: bool = True, provider_overrid
     est_total_min = total_words / 141.0
     has_warn = any("WARNING" in line for line in report_lines)
     qa_status = "QA_WARN" if has_warn else "QA_PASS"
+    result_line = "READY FOR BROADCAST RENDER (<=120 min Hybrid Pipeline)" if qa_status == "QA_PASS" else "NEEDS_REVIEW (auto-upload gated until warnings resolved)"
     report_lines += [
         "-" * 72,
         f"Total Shots      : {len(shots)} (Dynamic={dyn_count}, Static={static_count})",
         f"Total Spoken     : {total_words} words (Est. Runtime ~{est_total_min:.1f} min)",
         f"Auto-Fixes Made  : {total_fixes}",
         f"QA Status        : {qa_status}",
-        "Result           : READY FOR BROADCAST RENDER (<=120 min Hybrid Pipeline)",
+        f"Result           : {result_line}",
     ]
 
     if apply_fix:
@@ -415,7 +493,8 @@ def proofread_storyboard(sb_path: Path, apply_fix: bool = True, provider_overrid
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--storyboard", required=True)
-    p.add_argument("--fix", action="store_true", default=True)
+    p.add_argument("--fix", dest="fix", action="store_true", default=True, help="Apply auto-fixes (default)")
+    p.add_argument("--no-fix", dest="fix", action="store_false", help="Audit-only dry run without modifying storyboard")
     p.add_argument("--provider", default="", help="Override: local_rules | local_llm | cloud_llm")
     p.add_argument("--model", default="", help="Override model name")
     args = p.parse_args()
@@ -803,6 +882,79 @@ def build_fixture_overlay(out_path: Path, meta: dict, fixture: dict, subtitle: s
     img.save(out_path)
 
 
+def _wrap_lines(text: str, max_chars: int, max_lines: int) -> list[str]:
+    words = (text or "").split()
+    lines, cur = [], []
+    for w in words:
+        cand = " ".join(cur + [w])
+        if len(cand) <= max_chars:
+            cur.append(w)
+        else:
+            if cur:
+                lines.append(" ".join(cur))
+            cur = [w]
+    if cur:
+        lines.append(" ".join(cur))
+    return lines[:max_lines]
+
+
+def build_news_card_overlay(out_path: Path, meta: dict, shot: dict):
+    """Crisp Pillow TV Sports News Board overlay so Headline, Source, and Key Facts are 100% accurate (zero AI text hallucination)."""
+    img = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+
+    # Top-left LIVE LONDON Sports Desk badge
+    f_live = load_font(FONT_BOLD, 18)
+    f_date = load_font(FONT_NARROW_BOLD, 16)
+    draw_rounded_rect(draw, (32, 24, 152, 60), 6, (200, 32, 42, 240))
+    draw.text((46, 32), "LIVE · UK", font=f_live, fill=(255, 255, 255, 255))
+    draw_rounded_rect(draw, (158, 24, 420, 60), 6, (10, 24, 58, 230), outline=(108, 171, 221, 180), width=1)
+    draw.text((172, 33), f"CHELSEA DAILY  |  {meta.get('away_name', '')}", font=f_date, fill=(230, 242, 255, 255))
+
+    # Right-side crisp Broadcast News Graphic Card (leaves left third open for stickman anchor)
+    px0, py0, px1, py1 = 470, 74, WIDTH - 36, 548
+    draw_rounded_rect(draw, (px0, py0, px1, py1), 14, (10, 20, 46, 228), outline=(108, 171, 221, 200), width=2)
+
+    # Top header strip inside news card
+    tag = (shot.get("tag") or "CHELSEA SPORTS NEWS").upper()
+    draw_rounded_rect(draw, (px0 + 18, py0 + 16, px1 - 18, py0 + 50), 6, (3, 70, 148, 245))
+    draw.text((px0 + 30, py0 + 23), tag[:58], font=load_font(FONT_NARROW_BOLD, 18), fill=(255, 224, 90, 255))
+
+    # Headline
+    f_hl = load_font(FONT_BOLD, 25)
+    hl_lines = _wrap_lines(shot.get("headline", ""), max_chars=42, max_lines=3)
+    y = py0 + 66
+    for ln in hl_lines:
+        draw.text((px0 + 22, y), ln, font=f_hl, fill=(255, 255, 255, 255))
+        y += 32
+
+    draw.line((px0 + 22, y + 8, px1 - 22, y + 8), fill=(108, 171, 221, 120), width=1)
+    y += 22
+
+    # Structured Bullets (Source + Key Brief points)
+    f_btag = load_font(FONT_BOLD, 16)
+    f_btxt = load_font(FONT_REG, 19)
+    for b_item in (shot.get("bullets") or [])[:4]:
+        if isinstance(b_item, (list, tuple)) and len(b_item) >= 2:
+            b_lbl, b_val = str(b_item[0]).upper(), str(b_item[1])
+        else:
+            b_lbl, b_val = "BRIEF", str(b_item)
+        if y > py1 - 48:
+            break
+        draw.text((px0 + 22, y), f"▸ {b_lbl}", font=f_btag, fill=(108, 171, 221, 255))
+        y += 22
+        for bl in _wrap_lines(b_val, max_chars=56, max_lines=4):
+            if y > py1 - 28:
+                break
+            draw.text((px0 + 34, y), bl, font=f_btxt, fill=(235, 242, 255, 255))
+            y += 24
+        y += 10
+
+    # Bottom news ticker bar
+    draw_subtitle(draw, shot.get("headline", "") or shot.get("subtitle", ""), tag)
+    img.save(out_path)
+
+
 def build_standard_overlay(out_path: Path, meta: dict, subtitle: str, tag: str):
     img = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
@@ -855,6 +1007,8 @@ def main():
             build_stats_overlay(ov, meta, stats_rows, stats_note, sub)
         elif kind == "fixture":
             build_fixture_overlay(ov, meta, fixture, sub)
+        elif shot.get("headline") and shot.get("bullets"):
+            build_news_card_overlay(ov, meta, shot)
         else:
             build_standard_overlay(ov, meta, sub, tag)
 
@@ -952,9 +1106,10 @@ VOICE_STYLE = (
 )
 
 STUDIO_STYLE_BASE = (
-    "16:9 widescreen modern British TV sports news broadcast studio illustration, clean crisp editorial broadcast art style, "
-    "sleek Chelsea royal-blue (#034694) and silver-white newsroom desk, soft studio rim lighting, "
-    "clean lower-third breaking-news ticker bar, subtle 'LIVE · LONDON' corner bug, "
+    "16:9 widescreen minimalist hand-drawn black-ink whiteboard dot-grid stickman comic illustration, "
+    "clean white dotted-grid paper background, bold black marker stickman characters with flat Chelsea royal-blue (#034694) accents, "
+    "strictly 2D cartoon whiteboard stickman style, NO photorealistic humans, NO 3D, "
+    "STRICTLY NO TEXT, NO LETTERS, NO WORDS, NO NUMBERS anywhere in the image (leave clean blank white dot-grid space on the right two-thirds for broadcast overlay), "
     "no copyrighted club crests, no sponsor logos, no real network logos."
 )
 
@@ -1403,8 +1558,8 @@ def build_daily_report(out_dir: Path = DAILY_DIR, slot: str = "") -> tuple[Path,
             "overlay": "std",
             "subtitle": f"Good day and welcome live to our London sports studio! This is Chelsea Daily Sports News for {date_spoken}. Over the next ten minutes, we bring you the five biggest Chelsea headlines from Britain's most trusted football media and club insiders, with a full two-minute broadcast breakdown of every story.",
             "action": "reporter",
-            "img_prompt": f"{STUDIO_STYLE_BASE} Wide studio establishing shot of a poised British female sports news anchor in a tailored royal-blue blazer seated behind a sleek curved glass-and-blue news desk, large curved LED studio backdrop screen displaying 'CHELSEA DAILY SPORTS NEWS · TOP 5' with glowing football pitch wireframe graphics, crisp broadcast desk monitor.",
-            "vid_prompt": f"Smooth TV sports broadcast camera slow push-in starting from <Picture 1>. British female sports news anchor smiles warmly at the camera, gesturing professionally with her hands as studio LED graphics shimmer gently behind her. {VOICE_STYLE}",
+            "img_prompt": f"{STUDIO_STYLE_BASE} Cheerful British female stickman sports reporter wearing a Chelsea royal-blue scarf standing on the LEFT third of the frame holding a pointer toward the clean blank right-hand dot-grid area, cute hand-drawn football doodle beside her desk.",
+            "vid_prompt": f"Smooth 2D hand-drawn whiteboard stickman animation starting from <Picture 1>. Keep exact crisp black-ink stickman style on white dot-grid background with NO photorealistic humans and NO text. The stickman reporter gently waves her pointer toward the blank right side with a steady friendly smile (no talking-head lip movement). {VOICE_STYLE}",
         }
     ]
 
@@ -1417,17 +1572,13 @@ def build_daily_report(out_dir: Path = DAILY_DIR, slot: str = "") -> tuple[Path,
         pres_mode = "text_card" if is_text_card else "diagram"
         if is_text_card:
             img_p = (
-                f"{STUDIO_STYLE_BASE} Medium broadcast shot of the British female sports news anchor in a royal-blue blazer "
-                f"on the left side of the desk, while the right two-thirds displays a crisp high-contrast TV Sports News "
-                f"TEXT GRAPHIC BOARD with clean bold headline banner and bullet-point summary card for story {idx}: {topic_short}, "
-                f"clean typographic broadcast layout, blue-and-white lower-third news ticker at the bottom."
+                f"{STUDIO_STYLE_BASE} British female stickman sports anchor in a royal-blue scarf seated at a small hand-drawn desk "
+                f"on the LEFT third of the frame gesturing cleanly toward the right; keep the right two-thirds completely empty clean white dot-grid background for crisp text overlay."
             )
         else:
             img_p = (
-                f"{STUDIO_STYLE_BASE} Medium broadcast shot of the British female sports news anchor in a royal-blue blazer "
-                f"seated at the left side of the news desk presenting story {idx}, with a large glowing Over-The-Shoulder (OTS) "
-                f"ILLUSTRATION DIAGRAM monitor on the right visually depicting: {topic_short}, "
-                f"clean headline banner and blue lower-third news ticker at the bottom."
+                f"{STUDIO_STYLE_BASE} On the LEFT third of the frame, draw a cute hand-drawn Chelsea royal-blue stickman football action doodle "
+                f"related to: {topic_short}, with a smiling stickman presenter pointing toward the right; keep the right two-thirds completely clean blank dot-grid space for news graphic overlay."
             )
         shots.append({
             "name": f"{idx+1:02d}_news_desk_story_{idx}",
@@ -1442,7 +1593,7 @@ def build_daily_report(out_dir: Path = DAILY_DIR, slot: str = "") -> tuple[Path,
             "overlay": "std",
             "subtitle": script_2m,
             "img_prompt": img_p,
-            "vid_prompt": f"Smooth TV sports news studio shot starting from <Picture 1>. British female sports anchor delivers the headline naturally with poised broadcast hand gestures and subtle head movement while the studio screen stays crisp and steady. {VOICE_STYLE}",
+            "vid_prompt": f"Smooth 2D hand-drawn whiteboard stickman comic animation starting from <Picture 1>. Keep exact crisp black-ink stickman style on white dot-grid background with NO photorealistic humans. The stickman sports anchor gestures naturally while presenting the story. {VOICE_STYLE}",
         })
 
     shots.append({
@@ -1454,8 +1605,8 @@ def build_daily_report(out_dir: Path = DAILY_DIR, slot: str = "") -> tuple[Path,
         "overlay": "fixture",
         "subtitle": f"That wraps up our ten-minute Chelsea Daily Sports News bulletin from London for {date_spoken}. Thank you for joining us at the sports desk — subscribe and stay tuned for our next live matchday report straight from Stamford Bridge!",
         "action": "reporter",
-        "img_prompt": f"{STUDIO_STYLE_BASE} Wide closing studio shot of the British female sports news anchor smiling and gathering her cue cards at the sleek royal-blue sports desk, studio background screen displaying 'CHELSEA DAILY SPORTS NEWS · STAY TUNED' and London skyline silhouette.",
-        "vid_prompt": f"Smooth TV broadcast slow pull-back shot starting from <Picture 1>. British female sports news anchor signs off warmly at the London sports desk as studio lights glow softly. {VOICE_STYLE}",
+        "img_prompt": f"{STUDIO_STYLE_BASE} Wide closing studio shot of the British female stickman sports anchor smiling and waving a royal-blue scarf at the hand-drawn sports desk, whiteboard backdrop displaying 'CHELSEA DAILY SPORTS NEWS · STAY TUNED' with a cute Stamford Bridge doodle.",
+        "vid_prompt": f"Smooth 2D hand-drawn whiteboard stickman animation starting from <Picture 1>. Keep exact crisp black-ink stickman style on white dot-grid background with NO photorealistic humans. The stickman anchor waves cheerfully to sign off. {VOICE_STYLE}",
     })
 
     sb = {
@@ -1589,20 +1740,32 @@ def fetch_rss_quotes(query: str, max_items: int = 5) -> list[str]:
         return []
 
 
+ESPN_LEAGUES = ("eng.1", "uefa.champions", "uefa.europa.conf", "eng.fa", "eng.league_cup")
+
+
 def fetch_latest_chelsea_espn() -> tuple[dict | None, dict | None]:
-    """Return (latest_finished_event, next_upcoming_event) from ESPN Premier League schedule."""
-    url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/teams/{CHELSEA_TEAM_ID}/schedule"
-    data = http_get_json(url)
-    events = data.get("events", [])
+    """P1-1: Return (latest_finished_event, next_upcoming_event) across Premier League + European & domestic cups."""
     finished, upcoming = [], []
-    for ev in events:
-        comp = (ev.get("competitions") or [{}])[0]
-        state = comp.get("status", {}).get("type", {}).get("state", "")
-        dt_str = ev.get("date", "")
-        if state == "post":
-            finished.append((dt_str, ev))
-        elif state == "pre":
-            upcoming.append((dt_str, ev))
+    seen_ids = set()
+    for league in ESPN_LEAGUES:
+        url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{league}/teams/{CHELSEA_TEAM_ID}/schedule"
+        try:
+            data = http_get_json(url, timeout=12)
+        except Exception:
+            continue
+        for ev in data.get("events", []):
+            eid = str(ev.get("id", ""))
+            if not eid or eid in seen_ids:
+                continue
+            seen_ids.add(eid)
+            ev["_league"] = league
+            comp = (ev.get("competitions") or [{}])[0]
+            state = comp.get("status", {}).get("type", {}).get("state", "")
+            dt_str = ev.get("date", "")
+            if state == "post":
+                finished.append((dt_str, ev))
+            elif state == "pre":
+                upcoming.append((dt_str, ev))
     finished.sort(key=lambda x: x[0])
     upcoming.sort(key=lambda x: x[0])
     return (finished[-1][1] if finished else None, upcoming[0][1] if upcoming else None)
@@ -1623,7 +1786,8 @@ def _to_float(val: str) -> float:
 def build_from_espn_event(event: dict, next_event: dict | None, out_dir: Path) -> tuple[Path, Path, str]:
     """Fetch full ESPN match summary + RSS press snippets -> write .txt report & storyboard.json."""
     event_id = str(event["id"])
-    summary_url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/summary?event={event_id}"
+    league = event.get("_league", "eng.1")
+    summary_url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{league}/summary?event={event_id}"
     summ = http_get_json(summary_url)
 
     header = summ.get("header", {})
@@ -2034,7 +2198,7 @@ namespace CFCGameSetBot
 {
     public class MainForm : Form
     {
-        private const string AppVersion = "5.3.0";
+        private const string AppVersion = "5.4.0";
         private readonly string ProjectRoot;
         private readonly string CoreDir;
         private readonly string DataDir;
@@ -3019,16 +3183,17 @@ namespace CFCGameSetBot
             string ps = uninstall
                 ? "Unregister-ScheduledTask -TaskName 'ChelseaDaily_1_Fetch','ChelseaDaily_2_Build','ChelseaDaily_3_UploadYT','ChelseaAutoYouTubeUpload' -Confirm:$false -ErrorAction SilentlyContinue; Write-Host '已移除每日三段排程 (抓消息/製作/上架YT)'"
                 : string.Format(
-                    "$s=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 4);" +
+                    "$s=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 4);" +
                     "$a1=New-ScheduledTaskAction -Execute '{0}' -Argument '\"{1}\" --mode daily-report --once --dry-run{8}' -WorkingDirectory '{2}';" +
                     "Register-ScheduledTask -TaskName 'ChelseaDaily_1_Fetch' -Action $a1 -Trigger (New-ScheduledTaskTrigger -Daily -At '{4}') -Settings $s -Force | Out-Null;" +
-                    "$a2=New-ScheduledTaskAction -Execute '{0}' -Argument '\"{1}\" --mode daily-report --once{7}{8}' -WorkingDirectory '{2}';" +
+                    "$a2=New-ScheduledTaskAction -Execute '{0}' -Argument '\"{1}\" --mode daily-report --once --build-only{7}{8}' -WorkingDirectory '{2}';" +
                     "Register-ScheduledTask -TaskName 'ChelseaDaily_2_Build' -Action $a2 -Trigger (New-ScheduledTaskTrigger -Daily -At '{5}') -Settings $s -Force | Out-Null;" +
-                    "$a3=New-ScheduledTaskAction -Execute '{0}' -Argument '\"{3}\" --upload-latest' -WorkingDirectory '{2}';" +
+                    "$a3=New-ScheduledTaskAction -Execute '{0}' -Argument '\"{3}\" --upload-latest --job-type daily --non-interactive' -WorkingDirectory '{2}';" +
                     "Register-ScheduledTask -TaskName 'ChelseaDaily_3_UploadYT' -Action $a3 -Trigger (New-ScheduledTaskTrigger -Daily -At '{6}') -Settings $s -Force | Out-Null;" +
-                    "Write-Host '已註冊每日三段排程：1) {4} 抓取英國權威消息 -> 2) {5} 製作影片 -> 3) {6} 上架 YouTube（比賽日自動跳過）'",
+                    "Write-Host '已註冊每日三段排程：1) {4} 抓取英國權威消息 -> 2) {5} 讀取第1段分鏡製作影片 -> 3) {6} 上架 daily 驗證影片（比賽日自動跳過）'",
                     PythonExe, WatcherPy, ProjectRoot, YoutubePy, tFetch, tBuild, tUpload, tg, skipMd);
-            RunProcess("powershell.exe", "-ExecutionPolicy Bypass -Command \"" + ps + "\"", uninstall ? "移除每日三段排程" : "註冊每日三段排程");
+            string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(ps));
+            RunProcess("powershell.exe", "-ExecutionPolicy Bypass -EncodedCommand " + encoded, uninstall ? "移除每日三段排程" : "註冊每日三段排程");
         }
 
         private void RunMediaStudio()
@@ -3039,9 +3204,8 @@ namespace CFCGameSetBot
             string model = cmbModel.SelectedItem.ToString();
             string refArg = string.IsNullOrWhiteSpace(txtRefFile.Text) ? "" : string.Format(" --ref-file \"{0}\"", txtRefFile.Text.Trim());
             string audioArg = (task == "video" && chkStudioAudio.Checked) ? " --with-audio" : "";
-            string gemArg = string.IsNullOrWhiteSpace(txtGeminiKey.Text) ? "" : string.Format(" --gemini-key \"{0}\"", txtGeminiKey.Text.Trim());
-            string args = string.Format("\"{0}\" --task {1} --model \"{2}\" --prompt \"{3}\" --width {4} --height {5} --length {6} --steps {7} --duration {8} --port {9}{10}{11}{12}",
-                StudioPy, task, model, prompt, (int)numWidth.Value, (int)numHeight.Value, (int)numFrames.Value, (int)numSteps.Value, (int)numDuration.Value, txtComfyPort.Text.Trim(), refArg, audioArg, gemArg);
+            string args = string.Format("\"{0}\" --task {1} --model \"{2}\" --prompt \"{3}\" --width {4} --height {5} --length {6} --steps {7} --duration {8} --port {9}{10}{11}",
+                StudioPy, task, model, prompt, (int)numWidth.Value, (int)numHeight.Value, (int)numFrames.Value, (int)numSteps.Value, (int)numDuration.Value, txtComfyPort.Text.Trim(), refArg, audioArg);
             RunProcess(PythonExe, args, "AI 媒體工作室 (" + task + ")");
         }
 
@@ -3063,7 +3227,9 @@ namespace CFCGameSetBot
                     var mDl = Regex.Match(remoteJson, "\"download_url\"\\s*:\\s*\"([^\"]+)\"");
                     if (!mVer.Success) { AppendLog("雲端 version.json 格式錯誤。", Color.OrangeRed); return; }
                     string remoteVer = mVer.Groups[1].Value;
-                    if (new Version(remoteVer) > new Version(AppVersion))
+                    string cleanRemote = Regex.Match(remoteVer, @"^\d+\.\d+\.\d+").Value;
+                    string cleanLocal = Regex.Match(AppVersion, @"^\d+\.\d+\.\d+").Value;
+                    if (!string.IsNullOrEmpty(cleanRemote) && new Version(cleanRemote) > new Version(cleanLocal))
                     {
                         AppendLog("發現雲端新版本 v" + remoteVer + "（目前 v" + AppVersion + "）！", Color.LightGreen);
                         if (mDl.Success && MessageBox.Show("發現新版本 v" + remoteVer + "，是否立即下載更新包？", "雲端更新", MessageBoxButtons.YesNo) == DialogResult.Yes)
@@ -3227,6 +3393,13 @@ namespace CFCGameSetBot
 
         private Process RunProcess(string fileName, string arguments, string label, bool isWatcher = false)
         {
+            // P1-10: Prevent overlapping worker runs from double-clicks
+            if (!isWatcher && workerProc != null && !workerProc.HasExited)
+            {
+                AppendLog("目前已有任務執行中，請等待結束後再啟動「" + label + "」。", AccentGold);
+                MessageBox.Show("目前已有任務正在執行中，請等待該任務完成後再啟動新任務。", "任務執行中", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return null;
+            }
             try
             {
                 var psi = new ProcessStartInfo
@@ -3235,6 +3408,12 @@ namespace CFCGameSetBot
                     UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
                     CreateNoWindow = true, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
                 };
+                // P1-9: Force UTF-8 on Python child pipes (prevents cp950 mojibake on zh-TW Windows)
+                psi.EnvironmentVariables["PYTHONUTF8"] = "1";
+                psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
+                // P2-2: Pass Gemini API Key via environment variable instead of process command line
+                if (txtGeminiKey != null && !string.IsNullOrWhiteSpace(txtGeminiKey.Text))
+                    psi.EnvironmentVariables["GEMINI_API_KEY"] = txtGeminiKey.Text.Trim();
                 var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
                 p.OutputDataReceived += (s, e) => { if (e.Data != null) AppendLog(e.Data); };
                 p.ErrorDataReceived += (s, e) => { if (e.Data != null) AppendLog(e.Data, Color.FromArgb(255, 165, 145)); };
@@ -3339,13 +3518,34 @@ def load_state() -> dict:
 
 
 def save_state(state: dict):
+    """P2-5: Atomic state save via .tmp + os.replace()."""
     STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    STATE_FILE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp = STATE_FILE.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(str(tmp), str(STATE_FILE))
 
 
 def _is_pid_running(pid: int) -> bool:
+    """P0-5: Safe Windows PID check using OpenProcess (never sends CTRL_C_EVENT like os.kill(pid, 0))."""
     if pid <= 0:
         return False
+    if os.name == "nt":
+        try:
+            import ctypes
+            PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+            STILL_ACTIVE = 259
+            h = ctypes.windll.kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid))
+            if not h:
+                return False
+            try:
+                code = ctypes.c_ulong()
+                if ctypes.windll.kernel32.GetExitCodeProcess(h, ctypes.byref(code)):
+                    return code.value == STILL_ACTIVE
+                return True
+            finally:
+                ctypes.windll.kernel32.CloseHandle(h)
+        except Exception:
+            return True
     try:
         os.kill(pid, 0)
         return True
@@ -3376,7 +3576,7 @@ def _acquire_gpu_lock(storyboard_path: Path) -> bool:
         return False
 
 
-def trigger_comfyui_minimax(storyboard_path: Path, report_txt: Path | None, send_telegram: bool, dry_run: bool) -> str:
+def trigger_comfyui_minimax(storyboard_path: Path, report_txt: Path | None, send_telegram: bool, dry_run: bool, job_type: str = "auto") -> str:
     """Return explicit status: 'DRY_RUN' | 'SUCCESS' | 'BUSY' | 'FAILED'."""
     if dry_run:
         print(f"[DRY-RUN] Would trigger MiniMax ComfyUI pipeline for: {storyboard_path}")
@@ -3389,13 +3589,18 @@ def trigger_comfyui_minimax(storyboard_path: Path, report_txt: Path | None, send
         cmd = [
             "powershell", "-ExecutionPolicy", "Bypass", "-File", str(RUNNER_PS1),
             "-Storyboard", str(storyboard_path),
+            "-JobType", job_type,
         ]
         if report_txt and report_txt.exists():
             cmd += ["-ReportTxt", str(report_txt)]
         if send_telegram:
             cmd += ["-SendTelegram"]
         print(f"[TRIGGER] Launching MiniMax ComfyUI pipeline: {' '.join(cmd)}")
-        proc = subprocess.run(cmd)
+        env = os.environ.copy()
+        env["CFC_GPU_LOCK_HELD"] = "1"
+        proc = subprocess.run(cmd, env=env)
+        if proc.returncode == 75:
+            return "BUSY"
         if proc.returncode != 0:
             print(f"[FAILED] MiniMax ComfyUI pipeline exited with code {proc.returncode}")
             return "FAILED"
@@ -3423,6 +3628,11 @@ def poll_espn_once(wait_after_ft_min: int, send_telegram: bool, dry_run: bool):
     if ev_id in done_ids:
         print(f"[ESPN] Latest finished match ({ev_id}) already processed.")
         return
+    # P1-2: Cap retries at 3 per event_id so a broken job never burns GPU every 30 min
+    fail_counts = state.get("failed_counts", {})
+    if int(fail_counts.get(ev_id, 0)) >= 3:
+        print(f"[ESPN] Event {ev_id} reached max retry cap (3); skipping until manual reset.")
+        return
 
     # Check if enough time has elapsed since kickoff (~110m match + post-match presser delay)
     kickoff_dt = datetime.fromisoformat(latest_finished["date"].replace("Z", "+00:00"))
@@ -3437,13 +3647,19 @@ def poll_espn_once(wait_after_ft_min: int, send_telegram: bool, dry_run: bool):
     print(f"[ESPN] Report TXT: {txt_path}")
     print(f"[ESPN] Storyboard: {sb_path}")
 
-    status = trigger_comfyui_minimax(sb_path, txt_path, send_telegram=send_telegram, dry_run=dry_run)
+    status = trigger_comfyui_minimax(sb_path, txt_path, send_telegram=send_telegram, dry_run=dry_run, job_type="match")
     if status == "SUCCESS":
         state.setdefault("processed_event_ids", []).append(ev_id)
+        state.setdefault("failed_counts", {}).pop(ev_id, None)
         save_state(state)
         print(f"[ESPN] Marked event_id={ev_id} as completed.")
-    elif status in ("BUSY", "FAILED"):
-        print(f"[ESPN] Event {ev_id} NOT marked done (status={status}); will retry next poll.")
+    elif status == "FAILED":
+        fc = state.setdefault("failed_counts", {})
+        fc[ev_id] = int(fc.get(ev_id, 0)) + 1
+        save_state(state)
+        print(f"[ESPN] Event {ev_id} failed (attempt {fc[ev_id]}/3); will retry up to 3 times.")
+    elif status == "BUSY":
+        print(f"[ESPN] Event {ev_id} deferred (GPU BUSY); will retry next poll.")
 
 
 def check_inbox_once(send_telegram: bool, dry_run: bool):
@@ -3452,11 +3668,15 @@ def check_inbox_once(send_telegram: bool, dry_run: bool):
     txts = sorted(INBOX_DIR.glob("*.txt"), key=lambda p: p.stat().st_mtime)
     if not txts:
         return
+    # P1-3: Check GPU lock BEFORE rebuilding storyboard every 30s!
+    if not dry_run and LOCK_FILE.exists():
+        print(f"[INBOX] GPU busy ({LOCK_FILE.name} active); deferring {len(txts)} inbox file(s).")
+        return
     for txt_file in txts:
         print(f"[INBOX] Detected report file: {txt_file.name}")
         sb_path = build_from_txt_file(txt_file, ARCHIVE_DIR)
         print(f"[INBOX] Built storyboard: {sb_path}")
-        status = trigger_comfyui_minimax(sb_path, txt_file, send_telegram=send_telegram, dry_run=dry_run)
+        status = trigger_comfyui_minimax(sb_path, txt_file, send_telegram=send_telegram, dry_run=dry_run, job_type="match")
         if status == "SUCCESS":
             dest = DONE_DIR / f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{txt_file.name}"
             shutil.move(str(txt_file), str(dest))
@@ -3466,36 +3686,45 @@ def check_inbox_once(send_telegram: bool, dry_run: bool):
 
 
 def is_chelsea_matchday_uk() -> tuple[bool, str]:
-    """Return (True, match_name) if Chelsea has a match on today's UK local date (or within last 12h)."""
-    try:
-        url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/teams/{CHELSEA_TEAM_ID}/schedule"
-        data = http_get_json(url, timeout=12)
-        now_uk = datetime.now(TZ_UK)
-        today_uk = now_uk.date()
-        for ev in data.get("events", []):
-            dt_str = ev.get("date", "")
-            if not dt_str:
-                continue
-            ev_uk = datetime.fromisoformat(dt_str.replace("Z", "+00:00")).astimezone(TZ_UK)
-            hours_since = (now_uk - ev_uk).total_seconds() / 3600.0
-            if ev_uk.date() == today_uk or (0 <= hours_since <= 12):
-                return True, f"{ev.get('name', 'Chelsea Match')} ({ev_uk.strftime('%Y-%m-%d %H:%M')} UK)"
-    except Exception as e:
-        print(f"[MATCHDAY CHECK WARN] {e}")
+    """P1-1: Return (True, match_name) across Premier League + European & domestic cups on today's UK date."""
+    now_uk = datetime.now(TZ_UK)
+    today_uk = now_uk.date()
+    for league in ("eng.1", "uefa.champions", "uefa.europa.conf", "eng.fa", "eng.league_cup"):
+        try:
+            url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{league}/teams/{CHELSEA_TEAM_ID}/schedule"
+            data = http_get_json(url, timeout=10)
+            for ev in data.get("events", []):
+                dt_str = ev.get("date", "")
+                if not dt_str:
+                    continue
+                ev_uk = datetime.fromisoformat(dt_str.replace("Z", "+00:00")).astimezone(TZ_UK)
+                hours_since = (now_uk - ev_uk).total_seconds() / 3600.0
+                if ev_uk.date() == today_uk or (0 <= hours_since <= 12):
+                    return True, f"{ev.get('name', 'Chelsea Match')} [{league}] ({ev_uk.strftime('%Y-%m-%d %H:%M')} UK)"
+        except Exception:
+            continue
     return False, ""
 
 
-def run_daily_report_once(send_telegram: bool, dry_run: bool, skip_matchday: bool = False):
+def run_daily_report_once(send_telegram: bool, dry_run: bool, skip_matchday: bool = False, build_only: bool = False):
     if skip_matchday:
         is_md, match_info = is_chelsea_matchday_uk()
         if is_md:
             print(f"[DAILY SKIP] 英國時間今天是切爾西比賽日 ({match_info})，自動跳過每日消息，專心交給賽後戰報流程！", flush=True)
             return
-    print("[DAILY] Fetching UK Tier-1 media + social Chelsea news...", flush=True)
-    txt_path, sb_path = build_daily_report(DAILY_DIR)
-    print(f"[DAILY] Report TXT: {txt_path}", flush=True)
-    print(f"[DAILY] Storyboard: {sb_path}", flush=True)
-    trigger_comfyui_minimax(sb_path, txt_path, send_telegram=send_telegram, dry_run=dry_run)
+    # P0-3: Stage 2 (--build-only) reuses today's already-fetched Stage 1 storyboard instead of re-fetching & overwriting!
+    today_uk = datetime.now(TZ_UK).strftime("%Y%m%d")
+    existing_sb = DAILY_DIR / f"{today_uk}_Chelsea_Daily_storyboard.json"
+    existing_txt = DAILY_DIR / f"{today_uk}_Chelsea_Daily_Report.txt"
+    if build_only and existing_sb.exists():
+        print(f"[DAILY BUILD-ONLY] Reusing Stage 1 storyboard: {existing_sb}", flush=True)
+        txt_path, sb_path = (existing_txt if existing_txt.exists() else None), existing_sb
+    else:
+        print("[DAILY] Fetching UK Tier-1 media + social Chelsea news...", flush=True)
+        txt_path, sb_path = build_daily_report(DAILY_DIR)
+        print(f"[DAILY] Report TXT: {txt_path}", flush=True)
+        print(f"[DAILY] Storyboard: {sb_path}", flush=True)
+    trigger_comfyui_minimax(sb_path, txt_path, send_telegram=send_telegram, dry_run=dry_run, job_type="daily")
 
 
 def main():
@@ -3506,6 +3735,7 @@ def main():
     parser.add_argument("--espn-interval", type=int, default=1800, help="ESPN poll interval in seconds (default 30m)")
     parser.add_argument("--wait-after-ft", type=int, default=45, help="Minutes to wait after FT for press interviews")
     parser.add_argument("--skip-matchday", action="store_true", help="Skip daily report if today (UK time) is a Chelsea matchday")
+    parser.add_argument("--build-only", action="store_true", help="Stage 2: render today's existing Stage 1 daily storyboard without re-fetching")
     parser.add_argument("--telegram", action="store_true", help="Send final video + .txt to Telegram")
     parser.add_argument("--dry-run", action="store_true", help="Generate .txt and storyboard.json without launching ComfyUI")
     args = parser.parse_args()
@@ -3516,7 +3746,7 @@ def main():
 
     last_espn = 0.0
     if args.mode == "daily-report":
-        run_daily_report_once(send_telegram=args.telegram, dry_run=args.dry_run, skip_matchday=args.skip_matchday)
+        run_daily_report_once(send_telegram=args.telegram, dry_run=args.dry_run, skip_matchday=args.skip_matchday, build_only=args.build_only)
         return
 
     while True:
@@ -3806,15 +4036,12 @@ finally {
 ################################################################################
 # FILE: core\install_task_scheduler.ps1
 ################################################################################
-<#
-One-click installer for Windows Task Scheduler:
-  1) ChelseaAutoESPNPoll : Runs every 30 minutes to detect newly finished Chelsea matches,
-                           generate .txt + storyboard.json, and trigger ComfyUI MiniMax.
-  2) ChelseaAutoInbox    : Runs at user logon to continuously watch G:\ComfyUI\match_reports\inbox\*.txt
-                           and trigger ComfyUI MiniMax whenever you drop a text file in.
-#>
 param(
     [switch]$WithTelegram,
+    [switch]$SkipDailyOnMatchday,
+    [string]$DailyFetchTime = "15:30",
+    [string]$DailyBuildTime = "16:00",
+    [string]$DailyUploadTime = "18:00",
     [switch]$Uninstall
 )
 
@@ -3823,38 +4050,54 @@ $CoreDir = $PSScriptRoot
 $ProjectRoot = Split-Path -Parent $CoreDir
 $PythonExe = "G:\ComfyUI\python_embeded\python.exe"
 $WatcherPy = Join-Path $CoreDir "chelsea_auto_watcher.py"
-$TgFlag = if ($WithTelegram) { "--telegram" } else { "" }
+$YoutubePy = Join-Path $CoreDir "youtube_uploader.py"
+
+$AllTasks = @(
+    "ChelseaAutoESPNPoll",
+    "ChelseaAutoInbox",
+    "ChelseaAutoDailyReport",
+    "ChelseaDaily_1_Fetch",
+    "ChelseaDaily_2_Build",
+    "ChelseaDaily_3_UploadYT"
+)
 
 if ($Uninstall) {
-    Unregister-ScheduledTask -TaskName "ChelseaAutoESPNPoll" -Confirm:$false -ErrorAction SilentlyContinue
-    Unregister-ScheduledTask -TaskName "ChelseaAutoInbox" -Confirm:$false -ErrorAction SilentlyContinue
-    Unregister-ScheduledTask -TaskName "ChelseaAutoDailyReport" -Confirm:$false -ErrorAction SilentlyContinue
-    Write-Host "Removed ChelseaAutoESPNPoll, ChelseaAutoInbox, and ChelseaAutoDailyReport scheduled tasks." -ForegroundColor Yellow
+    foreach ($tn in $AllTasks) {
+        Unregister-ScheduledTask -TaskName $tn -Confirm:$false -ErrorAction SilentlyContinue
+    }
+    Write-Host "已移除所有 CFCGAMESETBOT Windows 自動排程。" -ForegroundColor Yellow
     exit 0
 }
 
-# 1) Every 30 min ESPN post-match auto-detector
-$actEspn = New-ScheduledTaskAction -Execute $PythonExe -Argument "`"$WatcherPy`" --mode poll-espn --once $TgFlag" -WorkingDirectory $ProjectRoot
-$trigEspn = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 30)
-$setEspn = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 4)
-Register-ScheduledTask -TaskName "ChelseaAutoESPNPoll" -Action $actEspn -Trigger $trigEspn -Settings $setEspn -Force | Out-Null
+$tgFlag = if ($WithTelegram) { " --telegram" } else { "" }
+$skipFlag = if ($SkipDailyOnMatchday) { " --skip-matchday" } else { "" }
+$settings = New-ScheduledTaskSettingsSet `
+    -AllowStartIfOnBatteries `
+    -DontStopIfGoingOnBatteries `
+    -StartWhenAvailable `
+    -ExecutionTimeLimit (New-TimeSpan -Hours 4)
 
-# 2) Logon folder watcher for data\match_reports\inbox\*.txt
-$actInbox = New-ScheduledTaskAction -Execute $PythonExe -Argument "`"$WatcherPy`" --mode watch-inbox $TgFlag" -WorkingDirectory $ProjectRoot
-$trigInbox = New-ScheduledTaskTrigger -AtLogOn
-$setInbox = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Days 365)
-Register-ScheduledTask -TaskName "ChelseaAutoInbox" -Action $actInbox -Trigger $trigInbox -Settings $setInbox -Force | Out-Null
+# 1) Matchday ESPN Poll (every 30 min)
+$aPoll = New-ScheduledTaskAction -Execute $PythonExe -Argument "`"$WatcherPy`" --mode poll-espn --once$tgFlag" -WorkingDirectory $ProjectRoot
+$tPoll = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 30) -RepetitionDuration (New-TimeSpan -Days 3650)
+Register-ScheduledTask -TaskName "ChelseaAutoESPNPoll" -Action $aPoll -Trigger $tPoll -Settings $settings -Force | Out-Null
 
-# 3) Daily 08:00 AM Chelsea UK Tier-1 Media + Social Daily Report (auto-skips on Chelsea matchdays!)
-$actDaily = New-ScheduledTaskAction -Execute $PythonExe -Argument "`"$WatcherPy`" --mode daily-report --once --skip-matchday $TgFlag" -WorkingDirectory $ProjectRoot
-$trigDaily = New-ScheduledTaskTrigger -Daily -At "08:00"
-$setDaily = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 4)
-Register-ScheduledTask -TaskName "ChelseaAutoDailyReport" -Action $actDaily -Trigger $trigDaily -Settings $setDaily -Force | Out-Null
+# 2) Inbox Watcher (data\match_reports\inbox\)
+$aInbox = New-ScheduledTaskAction -Execute $PythonExe -Argument "`"$WatcherPy`" --mode watch-inbox$tgFlag" -WorkingDirectory $ProjectRoot
+$tInbox = New-ScheduledTaskTrigger -AtLogOn
+Register-ScheduledTask -TaskName "ChelseaAutoInbox" -Action $aInbox -Trigger $tInbox -Settings $settings -Force | Out-Null
 
-Write-Host "Registered all 3 Windows Scheduled Tasks:" -ForegroundColor Green
-Write-Host "  1) ChelseaAutoESPNPoll    (every 30 min -> auto-detect Chelsea FT & build MiniMax video)" -ForegroundColor Cyan
-Write-Host "  2) ChelseaAutoInbox       (watches G:\CFCGAMESETBOT\match_reports\inbox\*.txt)" -ForegroundColor Cyan
-Write-Host "  3) ChelseaAutoDailyReport (daily 08:00 -> UK/EU media + Reddit/X daily report & MiniMax video)" -ForegroundColor Cyan
+# 3) Daily 3-Stage Sports News Schedule (Fetch -> Build-Only -> Upload daily QA_PASS)
+$aD1 = New-ScheduledTaskAction -Execute $PythonExe -Argument "`"$WatcherPy`" --mode daily-report --once --dry-run$skipFlag" -WorkingDirectory $ProjectRoot
+Register-ScheduledTask -TaskName "ChelseaDaily_1_Fetch" -Action $aD1 -Trigger (New-ScheduledTaskTrigger -Daily -At $DailyFetchTime) -Settings $settings -Force | Out-Null
+
+$aD2 = New-ScheduledTaskAction -Execute $PythonExe -Argument "`"$WatcherPy`" --mode daily-report --once --build-only$tgFlag$skipFlag" -WorkingDirectory $ProjectRoot
+Register-ScheduledTask -TaskName "ChelseaDaily_2_Build" -Action $aD2 -Trigger (New-ScheduledTaskTrigger -Daily -At $DailyBuildTime) -Settings $settings -Force | Out-Null
+
+$aD3 = New-ScheduledTaskAction -Execute $PythonExe -Argument "`"$YoutubePy`" --upload-latest --job-type daily --non-interactive" -WorkingDirectory $ProjectRoot
+Register-ScheduledTask -TaskName "ChelseaDaily_3_UploadYT" -Action $aD3 -Trigger (New-ScheduledTaskTrigger -Daily -At $DailyUploadTime) -Settings $settings -Force | Out-Null
+
+Write-Host "已統一註冊 CFCGAMESETBOT 排程（ESPN 30分輪詢 + data\match_reports\inbox 監控 + 每日三段 $DailyFetchTime/$DailyBuildTime/$DailyUploadTime）。" -ForegroundColor Green
 
 
 ################################################################################
@@ -4193,15 +4436,16 @@ param(
     [string]$Storyboard,
     [string]$ReportTxt = "",
     [int]$Port = 8189,
-    [int]$ImgWidth = 1344,
-    [int]$ImgHeight = 768,
-    [int]$ImgSteps = 6,
+    [int]$ImgWidth = 1024,
+    [int]$ImgHeight = 576,
+    [int]$ImgSteps = 4,
     [int]$VidWidth = 864,
     [int]$VidHeight = 480,
     [int]$VidLength = 158,
     [int]$VidSteps = 4,
     [double]$BgmDuration = 68.0,
-    [int]$MaxDynamicShots = 5,
+    [int]$MaxDynamicShots = 2,
+    [string]$JobType = "auto",
     [switch]$AllDynamic,
     [switch]$SkipProofread,
     [switch]$SkipBgm,
@@ -4297,13 +4541,36 @@ Write-Host "=================================================================" -
 Write-Host "  Chelsea Auto Broadcast | 100% MiniMax ComfyUI Pipeline [$slug]" -ForegroundColor Cyan
 Write-Host "=================================================================" -ForegroundColor Cyan
 
-# PHASE 0: AI Agent Automated Proofread (UK Time, Copyright-Safe Prompts, Single-Ball Guard, Broadcast Pacing)
+# PHASE 0: AI Agent Automated Proofread (P0-1: never default to QA_PASS if skipped or failed!)
 $ProofPy = Join-Path $CoreDir "ai_proofreader.py"
+$QaStatus = "QA_UNCHECKED"
 if (-not $SkipProofread -and (Test-Path $ProofPy)) {
     Write-Host "[0/5] Running AI Agent Broadcast Proofreader on storyboard..." -ForegroundColor Magenta
     & $PythonExe $ProofPy --storyboard $Storyboard --fix
-    if ($LASTEXITCODE -ne 0) { Write-Host "[WARN] Proofreader returned non-zero; continuing with current storyboard." -ForegroundColor Yellow }
-    $sb = Get-Content -LiteralPath $Storyboard -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "[WARN] Proofreader exited with code $LASTEXITCODE -> marking QA_FAIL (auto-upload blocked)." -ForegroundColor Red
+        $QaStatus = "QA_FAIL"
+    } else {
+        $sb = Get-Content -LiteralPath $Storyboard -Raw -Encoding UTF8 | ConvertFrom-Json
+        $QaStatus = if ($sb.meta.PSObject.Properties['qa_status']) { [string]$sb.meta.qa_status } else { "QA_UNCHECKED" }
+    }
+}
+
+# P0-4: Unified atomic GPU lock across ALL entry points (watcher / manual URL / studio / direct PS1)
+$LockFile = Join-Path $ProjectRoot "data\gpu.lock"
+$OwnLock = $false
+if (-not $env:CFC_GPU_LOCK_HELD) {
+    try {
+        $fs = [System.IO.File]::Open($LockFile, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+        $lockText = "pid=$PID started=$((Get-Date).ToString('o')) sb=$Storyboard`n"
+        $lockBytes = [System.Text.Encoding]::UTF8.GetBytes($lockText)
+        $fs.Write($lockBytes, 0, $lockBytes.Length)
+        $fs.Close()
+        $OwnLock = $true
+    } catch {
+        Write-Host "[BUSY] GPU lock already active ($LockFile). Exiting cleanly to avoid VRAM collision." -ForegroundColor Yellow
+        exit 75
+    }
 }
 
 $Shots = @($sb.shots)
@@ -4395,18 +4662,25 @@ try {
     $idx = 0
     foreach ($s in $Shots) {
         $idx++
+        $isDynamic = $DynamicSet.ContainsKey($s.name)
+        $imgHashFile = Join-Path $ImgOutDir "$($s.name).hash"
+        $imgH = if (Test-Path $imgHashFile) { (Get-Content -LiteralPath $imgHashFile -Raw).Trim() } else { "nohash" }
+        $clipHash = Get-ShortHash "$($s.vid_prompt)|$($s.subtitle)|$imgH|$isDynamic|$VidWidth|$VidHeight|$VidLength|$VidSteps"
+        $clipHashFile = Join-Path $VidOutDir "$($s.name).clip.hash"
+        $savedClipHash = if (Test-Path $clipHashFile) { (Get-Content -LiteralPath $clipHashFile -Raw).Trim() } else { "" }
         $existing = if (Test-Path $VidOutDir) { Get-ChildItem -LiteralPath $VidOutDir -Filter "$($s.name)_*.mp4" | Sort-Object LastWriteTime -Descending | Select-Object -First 1 } else { $null }
-        if ($existing -and $existing.Length -gt 80KB) {
-            Write-Host "  [$idx/$($Shots.Count)] SKIP AV clip (exists): $($existing.Name)" -ForegroundColor DarkGreen
+        if ($existing -and $existing.Length -gt 80KB -and $savedClipHash -eq $clipHash) {
+            Write-Host "  [$idx/$($Shots.Count)] SKIP AV clip (hash match): $($existing.Name)" -ForegroundColor DarkGreen
             continue
         }
-        $isDynamic = $DynamicSet.ContainsKey($s.name)
         if (-not $isDynamic -and (Test-Path $RenderStaticPy)) {
             $srcPng = Get-ChildItem -LiteralPath $ImgOutDir -Filter "$($s.name)_*.png" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
             $staticMp4 = Join-Path $VidOutDir "$($s.name)_static.mp4"
-            Write-Host ("  --> [{0}/{1}] STATIC Broadcast Clip {2} (Ken Burns + UK Female TTS ~8s)" -f $idx, $Shots.Count, $s.name) -ForegroundColor DarkCyan
+            Write-Host ("  --> [{0}/{1}] STATIC Broadcast Clip {2} (Ken Burns + UK Female TTS ~30s)" -f $idx, $Shots.Count, $s.name) -ForegroundColor DarkCyan
             & $PythonExe $RenderStaticPy --image $srcPng.FullName --text "$($s.subtitle)" --output $staticMp4 --ffmpeg $Ffmpeg
             if ($LASTEXITCODE -ne 0) { throw "Static clip render failed for $($s.name)" }
+            New-Item -ItemType Directory -Path $VidOutDir -Force | Out-Null
+            Set-Content -LiteralPath $clipHashFile -Value $clipHash -Encoding ASCII
             continue
         }
         $seed = Get-Random -Minimum 100000 -Maximum 999999999
@@ -4443,6 +4717,8 @@ try {
                 if ($LASTEXITCODE -ne 0) { throw "Dynamic full-VO extension failed for $($s.name)" }
             }
         }
+        New-Item -ItemType Directory -Path $VidOutDir -Force | Out-Null
+        Set-Content -LiteralPath $clipHashFile -Value $clipHash -Encoding ASCII
     }
 
     # PHASE 3: MiniMax-Music-3 Instrumental Broadcast BGM
@@ -4480,6 +4756,9 @@ finally {
         Stop-Process -Id $ComfyProc.Id -Force -ErrorAction SilentlyContinue
         Start-Sleep -Seconds 2
     }
+    if ($OwnLock -and (Test-Path $LockFile)) {
+        Remove-Item -LiteralPath $LockFile -Force -ErrorAction SilentlyContinue
+    }
 }
 
 # PHASE 4: Assemble final broadcast MP4
@@ -4495,33 +4774,50 @@ if ($bgmPath) { $asmArgs += @("--bgm", $bgmPath) }
 & $PythonExe @asmArgs
 if ($LASTEXITCODE -ne 0) { throw "Final video assembly failed." }
 
-# P0-02: Write verified Job Manifest JSON (with SHA-256 + QA_PASS gate) for safe YouTube upload
+# P0-02 + P0-1 + P0-3: Write verified Job Manifest JSON (with job_type, SHA-256 & strict QA status)
 if (Test-Path $FinalMp4) {
     $mp4Hash = (Get-FileHash -LiteralPath $FinalMp4 -Algorithm SHA256).Hash.ToLower()
-    $qaStat = if ($sb.meta.PSObject.Properties['qa_status']) { $sb.meta.qa_status } else { "QA_PASS" }
+    $inferredType = if ($JobType -ne "auto") { $JobType } elseif ($slug -match "Daily") { "daily" } elseif ($slug -match "url_report") { "url" } else { "match" }
     $manifestPath = [System.IO.Path]::ChangeExtension($FinalMp4, ".manifest.json")
     $manifestObj = @{
         job_id = "${slug}_$(Get-Date -Format 'yyyyMMddHHmmss')"
+        job_type = $inferredType
         slug = $slug
         title = "$($sb.meta.home_name) - $($sb.meta.away_name)"
         video_path = $FinalMp4
         video_sha256 = $mp4Hash
-        qa_status = $qaStat
+        qa_status = $QaStatus
         storyboard = $Storyboard
         created_at = (Get-Date).ToString("o")
     }
     $manifestObj | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
-    Write-Host "Manifest written (qa_status=$qaStat): $manifestPath" -ForegroundColor Green
+    Write-Host "Manifest written (job_type=$inferredType, qa_status=$QaStatus): $manifestPath" -ForegroundColor Green
 }
 
-# Optional Telegram push
+# P1-5: Telegram push with 48MB size guard, --form-string safe captions, and JSON ok verification
 if ($SendTelegram -and $TgToken -and $TgChatId -and (Test-Path $FinalMp4)) {
-    $cap = "$($sb.meta.home_name) $($sb.meta.home_score)-$($sb.meta.away_score) $($sb.meta.away_name) | 100% MiniMax Broadcast (UK Female Journalist)"
-    & curl.exe -sS -X POST "https://api.telegram.org/bot$TgToken/sendVideo" -F "chat_id=$TgChatId" -F "caption=$cap" -F "supports_streaming=true" -F "video=@$FinalMp4" | Out-Null
-    if ($ReportTxt -and (Test-Path $ReportTxt)) {
-        & curl.exe -sS -X POST "https://api.telegram.org/bot$TgToken/sendDocument" -F "chat_id=$TgChatId" -F "document=@$ReportTxt" | Out-Null
+    $sizeMb = [Math]::Round((Get-Item -LiteralPath $FinalMp4).Length / 1MB, 1)
+    $cap = "$($sb.meta.home_name) | $($sb.meta.away_name) (${sizeMb}MB, QA=$QaStatus)"
+    $tgResp = ""
+    if ($sizeMb -le 48.0) {
+        $tgResp = (& curl.exe -sS -X POST "https://api.telegram.org/bot$TgToken/sendVideo" --form-string "chat_id=$TgChatId" --form-string "caption=$cap" -F "supports_streaming=true" -F "video=@$FinalMp4" 2>&1 | Out-String)
+    } else {
+        $thumb = Get-ChildItem -LiteralPath $ImgOutDir -Filter "01_*.png" -ErrorAction SilentlyContinue | Select-Object -First 1
+        $msg = "$cap`n檔案大小 ${sizeMb}MB 超過 Telegram 50MB 上限，已存於本機：$FinalMp4"
+        if ($thumb) {
+            $tgResp = (& curl.exe -sS -X POST "https://api.telegram.org/bot$TgToken/sendPhoto" --form-string "chat_id=$TgChatId" --form-string "caption=$msg" -F "photo=@$($thumb.FullName)" 2>&1 | Out-String)
+        } else {
+            $tgResp = (& curl.exe -sS -X POST "https://api.telegram.org/bot$TgToken/sendMessage" --form-string "chat_id=$TgChatId" --form-string "text=$msg" 2>&1 | Out-String)
+        }
     }
-    Write-Host "Sent video & report to Telegram." -ForegroundColor Magenta
+    if ($tgResp -match '"ok"\s*:\s*true') {
+        Write-Host "Telegram notification confirmed OK." -ForegroundColor Magenta
+    } else {
+        Write-Host "[WARN] Telegram API did not return ok:true -> $tgResp" -ForegroundColor Yellow
+    }
+    if ($ReportTxt -and (Test-Path $ReportTxt)) {
+        & curl.exe -sS -X POST "https://api.telegram.org/bot$TgToken/sendDocument" --form-string "chat_id=$TgChatId" -F "document=@$ReportTxt" | Out-Null
+    }
 }
 
 Write-Host "DONE! Final Video: $FinalMp4" -ForegroundColor Green
@@ -5288,10 +5584,18 @@ def _validate_public_url(url: str):
             raise ValueError(f"Blocked non-public IP {ip} for host {host}")
 
 
+class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """P2-4: Re-validate every redirect target against SSRF private/localhost IP rules."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _validate_public_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def fetch_article(url: str, max_bytes: int = 5 * 1024 * 1024) -> dict:
     _validate_public_url(url)
+    opener = urllib.request.build_opener(_SafeRedirectHandler())
     req = urllib.request.Request(url, headers={"User-Agent": BROWSER_UA, "Accept-Language": "en-GB,en;q=0.9"})
-    with urllib.request.urlopen(req, timeout=15) as resp:
+    with opener.open(req, timeout=15) as resp:
         ctype = (resp.headers.get("Content-Type") or "").lower()
         if ctype and not any(t in ctype for t in ("text/html", "text/plain", "application/xhtml", "application/xml")):
             raise ValueError(f"Unsupported Content-Type: {ctype}")
@@ -5325,10 +5629,23 @@ def fetch_article(url: str, max_bytes: int = 5 * 1024 * 1024) -> dict:
     return {"url": url, "title": title or url, "desc": desc, "paragraphs": paras}
 
 
-def short_spoken(text: str, max_words: int = 22) -> str:
-    t = text.replace("'", "").replace('"', "")
-    words = t.split()
-    return " ".join(words[:max_words])
+def short_spoken(text: str, max_words: int = 28) -> str:
+    """Trim cleanly at sentence boundary instead of cutting mid-sentence."""
+    t = (text or "").replace("'", "").replace('"', "").strip()
+    sents = re.split(r"(?<=[.!?])\s+", t)
+    out = []
+    count = 0
+    for s in sents:
+        w = s.split()
+        if count + len(w) <= max_words:
+            out.append(s)
+            count += len(w)
+        elif not out:
+            out.append(" ".join(w[:max_words]).rstrip(",;:") + ".")
+            break
+        else:
+            break
+    return " ".join(out)
 
 
 def build_from_urls(urls: list[str]) -> tuple[Path, Path]:
@@ -5494,6 +5811,7 @@ Requires: pip install google-api-python-client google-auth-oauthlib
 """
 import argparse
 import json
+import os
 from datetime import datetime
 from pathlib import Path
 
@@ -5518,7 +5836,7 @@ def load_cfg() -> dict:
     }
 
 
-def get_youtube_service(client_secrets: str):
+def get_youtube_service(client_secrets: str, non_interactive: bool = False):
     try:
         from google.oauth2.credentials import Credentials
         from google.auth.transport.requests import Request
@@ -5537,18 +5855,23 @@ def get_youtube_service(client_secrets: str):
         if creds and creds.expired and creds.refresh_token:
             creds.refresh(Request())
         else:
+            if non_interactive:
+                raise RuntimeError("[YT AUTH EXPIRED] 背景排程模式無法開啟瀏覽器授權，請於 UI 重新點擊 YouTube OAuth 授權（建議於 Google Cloud 發布為正式版避免 7 天過期）。")
             if not client_secrets or not Path(client_secrets).exists():
                 raise FileNotFoundError(f"找不到 Google OAuth client_secrets.json：{client_secrets}")
             flow = InstalledAppFlow.from_client_secrets_file(client_secrets, SCOPES)
             creds = flow.run_local_server(port=0)
-        TOKEN_PATH.write_text(creds.to_json(), encoding="utf-8")
+        tmp_tok = TOKEN_PATH.with_suffix(".json.tmp")
+        tmp_tok.write_text(creds.to_json(), encoding="utf-8")
+        os.replace(str(tmp_tok), str(TOKEN_PATH))
     return build("youtube", "v3", credentials=creds)
 
 
-def upload_video(video_path: Path, title: str, description: str, privacy: str, tags: list[str], category_id: str, publish_at: str = ""):
+def upload_video(video_path: Path, title: str, description: str, privacy: str, tags: list[str], category_id: str, publish_at: str = "", non_interactive: bool = False):
+    import time
     from googleapiclient.http import MediaFileUpload
     cfg = load_cfg()
-    yt = get_youtube_service(cfg.get("client_secrets", ""))
+    yt = get_youtube_service(cfg.get("client_secrets", ""), non_interactive=non_interactive)
 
     status_body = {"privacyStatus": "private" if publish_at else privacy, "selfDeclaredMadeForKids": False}
     if publish_at:
@@ -5568,10 +5891,20 @@ def upload_video(video_path: Path, title: str, description: str, privacy: str, t
     req = yt.videos().insert(part="snippet,status", body=body, media_body=media)
     print(f"[YT] Uploading {video_path.name} ({privacy}{', publishAt=' + publish_at if publish_at else ''})...", flush=True)
     resp = None
+    retries = 0
     while resp is None:
-        status, resp = req.next_chunk()
-        if status:
-            print(f"  [YT] Upload {int(status.progress() * 100)}%", flush=True)
+        try:
+            status, resp = req.next_chunk()
+            retries = 0
+            if status:
+                print(f"  [YT] Upload {int(status.progress() * 100)}%", flush=True)
+        except Exception as e:
+            retries += 1
+            if retries > 5:
+                raise
+            wait_s = min(60, 2 ** retries)
+            print(f"  [YT RETRY {retries}/5] Chunk error ({e}); retrying in {wait_s}s...", flush=True)
+            time.sleep(wait_s)
     vid_id = resp.get("id")
     print(f"[YT] UPLOAD SUCCESS! https://youtu.be/{vid_id}", flush=True)
     return vid_id
@@ -5586,8 +5919,8 @@ def _sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def _select_verified_manifest(uploaded_jobs: dict, job_id: str = "") -> tuple[Path | None, dict | None]:
-    """Select only an official QA_PASS job manifest whose video SHA-256 matches disk (P0-02 gate)."""
+def _select_verified_manifest(uploaded_jobs: dict, job_id: str = "", job_type: str = "") -> tuple[Path | None, dict | None]:
+    """Select only an official QA_PASS job manifest matching job_type & SHA-256 on disk (P0-02 + P0-3 gate)."""
     manifests = sorted(OUTPUT_DIR.glob("*.manifest.json"), key=lambda p: p.stat().st_mtime, reverse=True)
     for mp in manifests:
         try:
@@ -5596,6 +5929,8 @@ def _select_verified_manifest(uploaded_jobs: dict, job_id: str = "") -> tuple[Pa
             continue
         jid = m.get("job_id", "")
         if job_id and jid != job_id:
+            continue
+        if job_type and m.get("job_type", "") != job_type:
             continue
         if jid in uploaded_jobs:
             continue
@@ -5618,7 +5953,9 @@ def main():
     parser.add_argument("--auth", action="store_true", help="Authorize YouTube OAuth2 token")
     parser.add_argument("--video", default="", help="Explicit path to MP4 to upload (manual UI upload)")
     parser.add_argument("--job-id", default="", help="Upload specific verified QA_PASS job_id from output/*.manifest.json")
+    parser.add_argument("--job-type", default="", help="Filter manifests by job_type: daily | match | url")
     parser.add_argument("--upload-latest", action="store_true", help="Upload newest verified QA_PASS manifest in output\\")
+    parser.add_argument("--non-interactive", action="store_true", help="Fail fast if OAuth token expired (for Task Scheduler)")
     parser.add_argument("--title", default="")
     parser.add_argument("--description", default="Automated Chelsea FC Broadcast Report | Produced with MiniMax Media Models.")
     parser.add_argument("--privacy", default="")
@@ -5627,16 +5964,14 @@ def main():
 
     cfg = load_cfg()
     if args.auth:
-        get_youtube_service(cfg.get("client_secrets", ""))
+        get_youtube_service(cfg.get("client_secrets", ""), non_interactive=False)
         print("[YT] OAuth2 授權成功！Token 已儲存至 youtube_token.json。", flush=True)
         return
 
     state = {"uploaded": [], "uploaded_jobs": {}}
     if STATE_PATH.exists():
-        try:
-            state = json.loads(STATE_PATH.read_text(encoding="utf-8"))
-        except Exception:
-            pass
+        # P2-5: Do NOT silently reset corrupted upload ledger (prevents duplicate uploads!)
+        state = json.loads(STATE_PATH.read_text(encoding="utf-8"))
     uploaded = set(state.get("uploaded", []))
     uploaded_jobs = dict(state.get("uploaded_jobs", {}))
 
@@ -5645,35 +5980,38 @@ def main():
     if args.video:
         target = Path(args.video)
     elif args.job_id or args.upload_latest:
-        target, manifest = _select_verified_manifest(uploaded_jobs, job_id=args.job_id)
+        target, manifest = _select_verified_manifest(uploaded_jobs, job_id=args.job_id, job_type=args.job_type)
         if not target:
-            print("[YT GATE] 沒有通過 QA_PASS 且尚未上傳的正式任務 Manifest，已阻擋自動上傳（不猜測測試片）。", flush=True)
+            print(f"[YT GATE] 沒有符合條件（QA_PASS, job_type={args.job_type or 'any'}）且尚未上傳的正式任務 Manifest，已阻擋自動上傳。", flush=True)
             return
 
     if not target or not target.exists():
         raise FileNotFoundError(f"找不到要上傳的影片：{target}")
 
     title = args.title or (manifest.get("title") if manifest else "") or target.stem.replace("_", " ")
-    privacy = args.privacy or cfg.get("privacy", "unlisted")
+    privacy = args.privacy or (manifest.get("privacy") if manifest else "") or cfg.get("privacy", "unlisted")
     publish_at = args.publish_at or (manifest.get("publish_at", "") if manifest else "")
     tags = cfg.get("default_tags", "").split(",")
-    vid_id = upload_video(target, title, args.description, privacy, tags, cfg.get("category_id", "17"), publish_at)
+    vid_id = upload_video(target, title, args.description, privacy, tags, cfg.get("category_id", "17"), publish_at, non_interactive=args.non_interactive)
     uploaded.add(target.name)
     if manifest and manifest.get("job_id"):
         uploaded_jobs[manifest["job_id"]] = {
             "video_id": vid_id,
             "video_file": target.name,
+            "job_type": manifest.get("job_type", ""),
             "sha256": manifest.get("video_sha256", ""),
             "privacy": "private" if publish_at else privacy,
             "publish_at": publish_at,
             "uploaded_at": datetime.now().isoformat(),
         }
-    STATE_PATH.write_text(json.dumps({
+    tmp_st = STATE_PATH.with_suffix(".json.tmp")
+    tmp_st.write_text(json.dumps({
         "uploaded": sorted(uploaded),
         "uploaded_jobs": uploaded_jobs,
         "last_id": vid_id,
         "last_time": datetime.now().isoformat(),
     }, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(str(tmp_st), str(STATE_PATH))
 
 
 if __name__ == "__main__":

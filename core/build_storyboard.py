@@ -81,20 +81,32 @@ def fetch_rss_quotes(query: str, max_items: int = 5) -> list[str]:
         return []
 
 
+ESPN_LEAGUES = ("eng.1", "uefa.champions", "uefa.europa.conf", "eng.fa", "eng.league_cup")
+
+
 def fetch_latest_chelsea_espn() -> tuple[dict | None, dict | None]:
-    """Return (latest_finished_event, next_upcoming_event) from ESPN Premier League schedule."""
-    url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/teams/{CHELSEA_TEAM_ID}/schedule"
-    data = http_get_json(url)
-    events = data.get("events", [])
+    """P1-1: Return (latest_finished_event, next_upcoming_event) across Premier League + European & domestic cups."""
     finished, upcoming = [], []
-    for ev in events:
-        comp = (ev.get("competitions") or [{}])[0]
-        state = comp.get("status", {}).get("type", {}).get("state", "")
-        dt_str = ev.get("date", "")
-        if state == "post":
-            finished.append((dt_str, ev))
-        elif state == "pre":
-            upcoming.append((dt_str, ev))
+    seen_ids = set()
+    for league in ESPN_LEAGUES:
+        url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{league}/teams/{CHELSEA_TEAM_ID}/schedule"
+        try:
+            data = http_get_json(url, timeout=12)
+        except Exception:
+            continue
+        for ev in data.get("events", []):
+            eid = str(ev.get("id", ""))
+            if not eid or eid in seen_ids:
+                continue
+            seen_ids.add(eid)
+            ev["_league"] = league
+            comp = (ev.get("competitions") or [{}])[0]
+            state = comp.get("status", {}).get("type", {}).get("state", "")
+            dt_str = ev.get("date", "")
+            if state == "post":
+                finished.append((dt_str, ev))
+            elif state == "pre":
+                upcoming.append((dt_str, ev))
     finished.sort(key=lambda x: x[0])
     upcoming.sort(key=lambda x: x[0])
     return (finished[-1][1] if finished else None, upcoming[0][1] if upcoming else None)
@@ -115,7 +127,8 @@ def _to_float(val: str) -> float:
 def build_from_espn_event(event: dict, next_event: dict | None, out_dir: Path) -> tuple[Path, Path, str]:
     """Fetch full ESPN match summary + RSS press snippets -> write .txt report & storyboard.json."""
     event_id = str(event["id"])
-    summary_url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/summary?event={event_id}"
+    league = event.get("_league", "eng.1")
+    summary_url = f"https://site.api.espn.com/apis/site/v2/sports/soccer/{league}/summary?event={event_id}"
     summ = http_get_json(summary_url)
 
     header = summ.get("header", {})

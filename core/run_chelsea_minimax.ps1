@@ -3,15 +3,16 @@
     [string]$Storyboard,
     [string]$ReportTxt = "",
     [int]$Port = 8189,
-    [int]$ImgWidth = 1344,
-    [int]$ImgHeight = 768,
-    [int]$ImgSteps = 6,
+    [int]$ImgWidth = 1024,
+    [int]$ImgHeight = 576,
+    [int]$ImgSteps = 4,
     [int]$VidWidth = 864,
     [int]$VidHeight = 480,
     [int]$VidLength = 158,
     [int]$VidSteps = 4,
     [double]$BgmDuration = 68.0,
-    [int]$MaxDynamicShots = 5,
+    [int]$MaxDynamicShots = 2,
+    [string]$JobType = "auto",
     [switch]$AllDynamic,
     [switch]$SkipProofread,
     [switch]$SkipBgm,
@@ -107,13 +108,36 @@ Write-Host "=================================================================" -
 Write-Host "  Chelsea Auto Broadcast | 100% MiniMax ComfyUI Pipeline [$slug]" -ForegroundColor Cyan
 Write-Host "=================================================================" -ForegroundColor Cyan
 
-# PHASE 0: AI Agent Automated Proofread (UK Time, Copyright-Safe Prompts, Single-Ball Guard, Broadcast Pacing)
+# PHASE 0: AI Agent Automated Proofread (P0-1: never default to QA_PASS if skipped or failed!)
 $ProofPy = Join-Path $CoreDir "ai_proofreader.py"
+$QaStatus = "QA_UNCHECKED"
 if (-not $SkipProofread -and (Test-Path $ProofPy)) {
     Write-Host "[0/5] Running AI Agent Broadcast Proofreader on storyboard..." -ForegroundColor Magenta
     & $PythonExe $ProofPy --storyboard $Storyboard --fix
-    if ($LASTEXITCODE -ne 0) { Write-Host "[WARN] Proofreader returned non-zero; continuing with current storyboard." -ForegroundColor Yellow }
-    $sb = Get-Content -LiteralPath $Storyboard -Raw -Encoding UTF8 | ConvertFrom-Json
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "[WARN] Proofreader exited with code $LASTEXITCODE -> marking QA_FAIL (auto-upload blocked)." -ForegroundColor Red
+        $QaStatus = "QA_FAIL"
+    } else {
+        $sb = Get-Content -LiteralPath $Storyboard -Raw -Encoding UTF8 | ConvertFrom-Json
+        $QaStatus = if ($sb.meta.PSObject.Properties['qa_status']) { [string]$sb.meta.qa_status } else { "QA_UNCHECKED" }
+    }
+}
+
+# P0-4: Unified atomic GPU lock across ALL entry points (watcher / manual URL / studio / direct PS1)
+$LockFile = Join-Path $ProjectRoot "data\gpu.lock"
+$OwnLock = $false
+if (-not $env:CFC_GPU_LOCK_HELD) {
+    try {
+        $fs = [System.IO.File]::Open($LockFile, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
+        $lockText = "pid=$PID started=$((Get-Date).ToString('o')) sb=$Storyboard`n"
+        $lockBytes = [System.Text.Encoding]::UTF8.GetBytes($lockText)
+        $fs.Write($lockBytes, 0, $lockBytes.Length)
+        $fs.Close()
+        $OwnLock = $true
+    } catch {
+        Write-Host "[BUSY] GPU lock already active ($LockFile). Exiting cleanly to avoid VRAM collision." -ForegroundColor Yellow
+        exit 75
+    }
 }
 
 $Shots = @($sb.shots)
@@ -205,18 +229,25 @@ try {
     $idx = 0
     foreach ($s in $Shots) {
         $idx++
+        $isDynamic = $DynamicSet.ContainsKey($s.name)
+        $imgHashFile = Join-Path $ImgOutDir "$($s.name).hash"
+        $imgH = if (Test-Path $imgHashFile) { (Get-Content -LiteralPath $imgHashFile -Raw).Trim() } else { "nohash" }
+        $clipHash = Get-ShortHash "$($s.vid_prompt)|$($s.subtitle)|$imgH|$isDynamic|$VidWidth|$VidHeight|$VidLength|$VidSteps"
+        $clipHashFile = Join-Path $VidOutDir "$($s.name).clip.hash"
+        $savedClipHash = if (Test-Path $clipHashFile) { (Get-Content -LiteralPath $clipHashFile -Raw).Trim() } else { "" }
         $existing = if (Test-Path $VidOutDir) { Get-ChildItem -LiteralPath $VidOutDir -Filter "$($s.name)_*.mp4" | Sort-Object LastWriteTime -Descending | Select-Object -First 1 } else { $null }
-        if ($existing -and $existing.Length -gt 80KB) {
-            Write-Host "  [$idx/$($Shots.Count)] SKIP AV clip (exists): $($existing.Name)" -ForegroundColor DarkGreen
+        if ($existing -and $existing.Length -gt 80KB -and $savedClipHash -eq $clipHash) {
+            Write-Host "  [$idx/$($Shots.Count)] SKIP AV clip (hash match): $($existing.Name)" -ForegroundColor DarkGreen
             continue
         }
-        $isDynamic = $DynamicSet.ContainsKey($s.name)
         if (-not $isDynamic -and (Test-Path $RenderStaticPy)) {
             $srcPng = Get-ChildItem -LiteralPath $ImgOutDir -Filter "$($s.name)_*.png" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
             $staticMp4 = Join-Path $VidOutDir "$($s.name)_static.mp4"
-            Write-Host ("  --> [{0}/{1}] STATIC Broadcast Clip {2} (Ken Burns + UK Female TTS ~8s)" -f $idx, $Shots.Count, $s.name) -ForegroundColor DarkCyan
+            Write-Host ("  --> [{0}/{1}] STATIC Broadcast Clip {2} (Ken Burns + UK Female TTS ~30s)" -f $idx, $Shots.Count, $s.name) -ForegroundColor DarkCyan
             & $PythonExe $RenderStaticPy --image $srcPng.FullName --text "$($s.subtitle)" --output $staticMp4 --ffmpeg $Ffmpeg
             if ($LASTEXITCODE -ne 0) { throw "Static clip render failed for $($s.name)" }
+            New-Item -ItemType Directory -Path $VidOutDir -Force | Out-Null
+            Set-Content -LiteralPath $clipHashFile -Value $clipHash -Encoding ASCII
             continue
         }
         $seed = Get-Random -Minimum 100000 -Maximum 999999999
@@ -253,6 +284,8 @@ try {
                 if ($LASTEXITCODE -ne 0) { throw "Dynamic full-VO extension failed for $($s.name)" }
             }
         }
+        New-Item -ItemType Directory -Path $VidOutDir -Force | Out-Null
+        Set-Content -LiteralPath $clipHashFile -Value $clipHash -Encoding ASCII
     }
 
     # PHASE 3: MiniMax-Music-3 Instrumental Broadcast BGM
@@ -290,6 +323,9 @@ finally {
         Stop-Process -Id $ComfyProc.Id -Force -ErrorAction SilentlyContinue
         Start-Sleep -Seconds 2
     }
+    if ($OwnLock -and (Test-Path $LockFile)) {
+        Remove-Item -LiteralPath $LockFile -Force -ErrorAction SilentlyContinue
+    }
 }
 
 # PHASE 4: Assemble final broadcast MP4
@@ -305,33 +341,50 @@ if ($bgmPath) { $asmArgs += @("--bgm", $bgmPath) }
 & $PythonExe @asmArgs
 if ($LASTEXITCODE -ne 0) { throw "Final video assembly failed." }
 
-# P0-02: Write verified Job Manifest JSON (with SHA-256 + QA_PASS gate) for safe YouTube upload
+# P0-02 + P0-1 + P0-3: Write verified Job Manifest JSON (with job_type, SHA-256 & strict QA status)
 if (Test-Path $FinalMp4) {
     $mp4Hash = (Get-FileHash -LiteralPath $FinalMp4 -Algorithm SHA256).Hash.ToLower()
-    $qaStat = if ($sb.meta.PSObject.Properties['qa_status']) { $sb.meta.qa_status } else { "QA_PASS" }
+    $inferredType = if ($JobType -ne "auto") { $JobType } elseif ($slug -match "Daily") { "daily" } elseif ($slug -match "url_report") { "url" } else { "match" }
     $manifestPath = [System.IO.Path]::ChangeExtension($FinalMp4, ".manifest.json")
     $manifestObj = @{
         job_id = "${slug}_$(Get-Date -Format 'yyyyMMddHHmmss')"
+        job_type = $inferredType
         slug = $slug
         title = "$($sb.meta.home_name) - $($sb.meta.away_name)"
         video_path = $FinalMp4
         video_sha256 = $mp4Hash
-        qa_status = $qaStat
+        qa_status = $QaStatus
         storyboard = $Storyboard
         created_at = (Get-Date).ToString("o")
     }
     $manifestObj | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
-    Write-Host "Manifest written (qa_status=$qaStat): $manifestPath" -ForegroundColor Green
+    Write-Host "Manifest written (job_type=$inferredType, qa_status=$QaStatus): $manifestPath" -ForegroundColor Green
 }
 
-# Optional Telegram push
+# P1-5: Telegram push with 48MB size guard, --form-string safe captions, and JSON ok verification
 if ($SendTelegram -and $TgToken -and $TgChatId -and (Test-Path $FinalMp4)) {
-    $cap = "$($sb.meta.home_name) $($sb.meta.home_score)-$($sb.meta.away_score) $($sb.meta.away_name) | 100% MiniMax Broadcast (UK Female Journalist)"
-    & curl.exe -sS -X POST "https://api.telegram.org/bot$TgToken/sendVideo" -F "chat_id=$TgChatId" -F "caption=$cap" -F "supports_streaming=true" -F "video=@$FinalMp4" | Out-Null
-    if ($ReportTxt -and (Test-Path $ReportTxt)) {
-        & curl.exe -sS -X POST "https://api.telegram.org/bot$TgToken/sendDocument" -F "chat_id=$TgChatId" -F "document=@$ReportTxt" | Out-Null
+    $sizeMb = [Math]::Round((Get-Item -LiteralPath $FinalMp4).Length / 1MB, 1)
+    $cap = "$($sb.meta.home_name) | $($sb.meta.away_name) (${sizeMb}MB, QA=$QaStatus)"
+    $tgResp = ""
+    if ($sizeMb -le 48.0) {
+        $tgResp = (& curl.exe -sS -X POST "https://api.telegram.org/bot$TgToken/sendVideo" --form-string "chat_id=$TgChatId" --form-string "caption=$cap" -F "supports_streaming=true" -F "video=@$FinalMp4" 2>&1 | Out-String)
+    } else {
+        $thumb = Get-ChildItem -LiteralPath $ImgOutDir -Filter "01_*.png" -ErrorAction SilentlyContinue | Select-Object -First 1
+        $msg = "$cap`n檔案大小 ${sizeMb}MB 超過 Telegram 50MB 上限，已存於本機：$FinalMp4"
+        if ($thumb) {
+            $tgResp = (& curl.exe -sS -X POST "https://api.telegram.org/bot$TgToken/sendPhoto" --form-string "chat_id=$TgChatId" --form-string "caption=$msg" -F "photo=@$($thumb.FullName)" 2>&1 | Out-String)
+        } else {
+            $tgResp = (& curl.exe -sS -X POST "https://api.telegram.org/bot$TgToken/sendMessage" --form-string "chat_id=$TgChatId" --form-string "text=$msg" 2>&1 | Out-String)
+        }
     }
-    Write-Host "Sent video & report to Telegram." -ForegroundColor Magenta
+    if ($tgResp -match '"ok"\s*:\s*true') {
+        Write-Host "Telegram notification confirmed OK." -ForegroundColor Magenta
+    } else {
+        Write-Host "[WARN] Telegram API did not return ok:true -> $tgResp" -ForegroundColor Yellow
+    }
+    if ($ReportTxt -and (Test-Path $ReportTxt)) {
+        & curl.exe -sS -X POST "https://api.telegram.org/bot$TgToken/sendDocument" --form-string "chat_id=$TgChatId" -F "document=@$ReportTxt" | Out-Null
+    }
 }
 
 Write-Host "DONE! Final Video: $FinalMp4" -ForegroundColor Green

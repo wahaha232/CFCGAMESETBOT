@@ -1,6 +1,6 @@
 {
-  "version": "5.3.0",
+  "version": "5.4.0",
   "release_date": "2026-12-14",
-  "download_url": "https://github.com/wahaha232/CFCGAMESETBOT/releases/latest/download/CFCGAMESETBOT_v5.3.0_Portable.zip",
-  "notes": "v5.3.0 (Hardening Release): 全面完成 P0-P2 10 項技術審查修正 — 原子 GPU Lock 狀態回傳、YouTube QA_PASS Manifest 驗收上傳閘門、正式時區換算不盲改、主客隊數據精準綁定與中性訪談、RSS 48小時舊聞淘汰、ComfyUI 30分鐘逾時保護、Prompt Hash 素材快取、BGM Sidechain Ducking、校稿金鑰排除 Git 與 URL SSRF 防護。"
+  "download_url": "https://github.com/wahaha232/CFCGAMESETBOT/releases/latest/download/CFCGAMESETBOT_v5.4.0_Portable.zip",
+  "notes": "v5.4.0: 全面完成二輪審查 P0-1~P0-5、P1-1~P1-10 與多項 P2 強化（QA 閘門嚴格化、LLM 數字防漂移、每日三段排程 --build-only 與 job_type 串接、統一原子 GPU 鎖、Windows OpenProcess 存活檢查、ESPN 全賽事盃賽支援、片段 Hash 快取、Telegram 48MB 智慧降級推播、YouTube 上傳重試與背景 fail-fast、PYTHONUTF8 防亂碼、GitHub Actions CI），並將每日日報改回「白板火柴人體育新聞主播台」＋ 1024×576/4steps ＋ 預設 2 幕動態（總耗時壓進 ~50 分鐘內）。"
 }

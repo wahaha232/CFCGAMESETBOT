@@ -11,7 +11,7 @@ namespace CFCGameSetBot
 {
     public class MainForm : Form
     {
-        private const string AppVersion = "5.3.0";
+        private const string AppVersion = "5.4.0";
         private readonly string ProjectRoot;
         private readonly string CoreDir;
         private readonly string DataDir;
@@ -996,16 +996,17 @@ namespace CFCGameSetBot
             string ps = uninstall
                 ? "Unregister-ScheduledTask -TaskName 'ChelseaDaily_1_Fetch','ChelseaDaily_2_Build','ChelseaDaily_3_UploadYT','ChelseaAutoYouTubeUpload' -Confirm:$false -ErrorAction SilentlyContinue; Write-Host '已移除每日三段排程 (抓消息/製作/上架YT)'"
                 : string.Format(
-                    "$s=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 4);" +
+                    "$s=New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 4);" +
                     "$a1=New-ScheduledTaskAction -Execute '{0}' -Argument '\"{1}\" --mode daily-report --once --dry-run{8}' -WorkingDirectory '{2}';" +
                     "Register-ScheduledTask -TaskName 'ChelseaDaily_1_Fetch' -Action $a1 -Trigger (New-ScheduledTaskTrigger -Daily -At '{4}') -Settings $s -Force | Out-Null;" +
-                    "$a2=New-ScheduledTaskAction -Execute '{0}' -Argument '\"{1}\" --mode daily-report --once{7}{8}' -WorkingDirectory '{2}';" +
+                    "$a2=New-ScheduledTaskAction -Execute '{0}' -Argument '\"{1}\" --mode daily-report --once --build-only{7}{8}' -WorkingDirectory '{2}';" +
                     "Register-ScheduledTask -TaskName 'ChelseaDaily_2_Build' -Action $a2 -Trigger (New-ScheduledTaskTrigger -Daily -At '{5}') -Settings $s -Force | Out-Null;" +
-                    "$a3=New-ScheduledTaskAction -Execute '{0}' -Argument '\"{3}\" --upload-latest' -WorkingDirectory '{2}';" +
+                    "$a3=New-ScheduledTaskAction -Execute '{0}' -Argument '\"{3}\" --upload-latest --job-type daily --non-interactive' -WorkingDirectory '{2}';" +
                     "Register-ScheduledTask -TaskName 'ChelseaDaily_3_UploadYT' -Action $a3 -Trigger (New-ScheduledTaskTrigger -Daily -At '{6}') -Settings $s -Force | Out-Null;" +
-                    "Write-Host '已註冊每日三段排程：1) {4} 抓取英國權威消息 -> 2) {5} 製作影片 -> 3) {6} 上架 YouTube（比賽日自動跳過）'",
+                    "Write-Host '已註冊每日三段排程：1) {4} 抓取英國權威消息 -> 2) {5} 讀取第1段分鏡製作影片 -> 3) {6} 上架 daily 驗證影片（比賽日自動跳過）'",
                     PythonExe, WatcherPy, ProjectRoot, YoutubePy, tFetch, tBuild, tUpload, tg, skipMd);
-            RunProcess("powershell.exe", "-ExecutionPolicy Bypass -Command \"" + ps + "\"", uninstall ? "移除每日三段排程" : "註冊每日三段排程");
+            string encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(ps));
+            RunProcess("powershell.exe", "-ExecutionPolicy Bypass -EncodedCommand " + encoded, uninstall ? "移除每日三段排程" : "註冊每日三段排程");
         }
 
         private void RunMediaStudio()
@@ -1016,9 +1017,8 @@ namespace CFCGameSetBot
             string model = cmbModel.SelectedItem.ToString();
             string refArg = string.IsNullOrWhiteSpace(txtRefFile.Text) ? "" : string.Format(" --ref-file \"{0}\"", txtRefFile.Text.Trim());
             string audioArg = (task == "video" && chkStudioAudio.Checked) ? " --with-audio" : "";
-            string gemArg = string.IsNullOrWhiteSpace(txtGeminiKey.Text) ? "" : string.Format(" --gemini-key \"{0}\"", txtGeminiKey.Text.Trim());
-            string args = string.Format("\"{0}\" --task {1} --model \"{2}\" --prompt \"{3}\" --width {4} --height {5} --length {6} --steps {7} --duration {8} --port {9}{10}{11}{12}",
-                StudioPy, task, model, prompt, (int)numWidth.Value, (int)numHeight.Value, (int)numFrames.Value, (int)numSteps.Value, (int)numDuration.Value, txtComfyPort.Text.Trim(), refArg, audioArg, gemArg);
+            string args = string.Format("\"{0}\" --task {1} --model \"{2}\" --prompt \"{3}\" --width {4} --height {5} --length {6} --steps {7} --duration {8} --port {9}{10}{11}",
+                StudioPy, task, model, prompt, (int)numWidth.Value, (int)numHeight.Value, (int)numFrames.Value, (int)numSteps.Value, (int)numDuration.Value, txtComfyPort.Text.Trim(), refArg, audioArg);
             RunProcess(PythonExe, args, "AI 媒體工作室 (" + task + ")");
         }
 
@@ -1040,7 +1040,9 @@ namespace CFCGameSetBot
                     var mDl = Regex.Match(remoteJson, "\"download_url\"\\s*:\\s*\"([^\"]+)\"");
                     if (!mVer.Success) { AppendLog("雲端 version.json 格式錯誤。", Color.OrangeRed); return; }
                     string remoteVer = mVer.Groups[1].Value;
-                    if (new Version(remoteVer) > new Version(AppVersion))
+                    string cleanRemote = Regex.Match(remoteVer, @"^\d+\.\d+\.\d+").Value;
+                    string cleanLocal = Regex.Match(AppVersion, @"^\d+\.\d+\.\d+").Value;
+                    if (!string.IsNullOrEmpty(cleanRemote) && new Version(cleanRemote) > new Version(cleanLocal))
                     {
                         AppendLog("發現雲端新版本 v" + remoteVer + "（目前 v" + AppVersion + "）！", Color.LightGreen);
                         if (mDl.Success && MessageBox.Show("發現新版本 v" + remoteVer + "，是否立即下載更新包？", "雲端更新", MessageBoxButtons.YesNo) == DialogResult.Yes)
@@ -1204,6 +1206,13 @@ namespace CFCGameSetBot
 
         private Process RunProcess(string fileName, string arguments, string label, bool isWatcher = false)
         {
+            // P1-10: Prevent overlapping worker runs from double-clicks
+            if (!isWatcher && workerProc != null && !workerProc.HasExited)
+            {
+                AppendLog("目前已有任務執行中，請等待結束後再啟動「" + label + "」。", AccentGold);
+                MessageBox.Show("目前已有任務正在執行中，請等待該任務完成後再啟動新任務。", "任務執行中", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return null;
+            }
             try
             {
                 var psi = new ProcessStartInfo
@@ -1212,6 +1221,12 @@ namespace CFCGameSetBot
                     UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true,
                     CreateNoWindow = true, StandardOutputEncoding = Encoding.UTF8, StandardErrorEncoding = Encoding.UTF8
                 };
+                // P1-9: Force UTF-8 on Python child pipes (prevents cp950 mojibake on zh-TW Windows)
+                psi.EnvironmentVariables["PYTHONUTF8"] = "1";
+                psi.EnvironmentVariables["PYTHONIOENCODING"] = "utf-8";
+                // P2-2: Pass Gemini API Key via environment variable instead of process command line
+                if (txtGeminiKey != null && !string.IsNullOrWhiteSpace(txtGeminiKey.Text))
+                    psi.EnvironmentVariables["GEMINI_API_KEY"] = txtGeminiKey.Text.Trim();
                 var p = new Process { StartInfo = psi, EnableRaisingEvents = true };
                 p.OutputDataReceived += (s, e) => { if (e.Data != null) AppendLog(e.Data); };
                 p.ErrorDataReceived += (s, e) => { if (e.Data != null) AppendLog(e.Data, Color.FromArgb(255, 165, 145)); };

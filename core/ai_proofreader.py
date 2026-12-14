@@ -22,12 +22,12 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = PROJECT_ROOT / "data" / "proofreader_config.json"
 
 BANNED_LOGO_PATTERNS = [
-    (r"\bNike\s+logo\b", "clean unmarked kit"),
-    (r"\bThree\s+logo\b", "clean unmarked backdrop"),
-    (r"\bAdidas\s+logo\b", "clean unmarked kit"),
-    (r"\bEtihad\s+logo\b", "blurred neutral stadium backdrop"),
-    (r"\bSky\s+Sports\s+logo\b", "clean studio broadcast graphic"),
-    (r"\bBBC\s+logo\b", "clean studio broadcast graphic"),
+    (r"\bNike(?:\s+(?:logo|kit|swoosh|jersey|sponsor))?\b", "clean unmarked athletic"),
+    (r"\bThree(?:\s+(?:logo|sponsor|mobile))?\b", "clean unmarked"),
+    (r"\bAdidas(?:\s+(?:logo|kit|stripes|jersey))?\b", "clean unmarked athletic"),
+    (r"\bEtihad(?:\s+(?:logo|airways|sponsor))?\b", "neutral blurred"),
+    (r"\bSky\s+Sports(?:\s+logo)?\b", "sports news studio"),
+    (r"\bBBC(?:\s+(?:Sport|logo))?\b", "British sports desk"),
 ]
 
 ACTION_KEYWORDS = ("goal", "striker", "header", "corner kick", "goalkeeper", "penalty", "volley", "bicycle kick", "free-kick", "shooting a football")
@@ -138,17 +138,29 @@ def call_local_llm(script: str, model: str, endpoint: str) -> tuple[str | None, 
         return None, f"Local AI ({model} @ {ep}) unavailable ({type(e).__name__}); kept rule-based QA."
 
 
+def _extract_numbers(text: str) -> list[str]:
+    return re.findall(r"\b\d+(?:[.:-]\d+)?%?\b", text or "")
+
+
+def _check_llm_factual_integrity(original: str, polished: str) -> bool:
+    """P0-2: Reject LLM polish if it altered any numeric facts (scores, minutes, dates, stats)."""
+    return _extract_numbers(original) == _extract_numbers(polished)
+
+
 def call_cloud_llm(script: str, model: str, api_key: str, base_url: str = "") -> tuple[str | None, str]:
-    """Call Google Gemini or OpenAI / OpenAI-compatible Cloud LLM."""
+    """Call Google Gemini (via x-goog-api-key header, P2-2) or OpenAI / OpenAI-compatible Cloud LLM."""
     key = (api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("OPENAI_API_KEY") or "").strip()
     if not key or len(script) < 35:
         return None, "Cloud AI selected but API key is empty; kept rule-based QA."
     m = (model or "gemini-2.0-flash").strip()
     try:
         if m.lower().startswith("gemini") and not base_url:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent?key={key}"
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent"
             payload = json.dumps({"contents": [{"parts": [{"text": POLISH_PROMPT_PREFIX + script}]}]}).encode("utf-8")
-            req = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
+            req = urllib.request.Request(url, data=payload, headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": key,
+            })
             with urllib.request.urlopen(req, timeout=30) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             out = data["candidates"][0]["content"]["parts"][0]["text"].strip()
@@ -217,13 +229,19 @@ def proofread_storyboard(sb_path: Path, apply_fix: bool = True, provider_overrid
         if provider == "local_llm":
             polished, note = call_local_llm(sub_new, local_model, cfg.get("local_endpoint", "http://127.0.0.1:11434"))
             if polished:
-                sub_new = polished
+                if _check_llm_factual_integrity(sub_new, polished):
+                    sub_new = polished
+                else:
+                    note = f"WARNING [FACT_DRIFT]: Local AI ({local_model}) altered numbers/scores; reverted to original script."
             if note:
                 shot_notes.append(note)
         elif provider == "cloud_llm":
             polished, note = call_cloud_llm(sub_new, cloud_model, cfg.get("cloud_api_key", ""), cfg.get("cloud_base_url", ""))
             if polished:
-                sub_new = polished
+                if _check_llm_factual_integrity(sub_new, polished):
+                    sub_new = polished
+                else:
+                    note = f"WARNING [FACT_DRIFT]: Cloud AI ({cloud_model}) altered numbers/scores; reverted to original script."
             if note:
                 shot_notes.append(note)
 
@@ -250,13 +268,14 @@ def proofread_storyboard(sb_path: Path, apply_fix: bool = True, provider_overrid
     est_total_min = total_words / 141.0
     has_warn = any("WARNING" in line for line in report_lines)
     qa_status = "QA_WARN" if has_warn else "QA_PASS"
+    result_line = "READY FOR BROADCAST RENDER (<=120 min Hybrid Pipeline)" if qa_status == "QA_PASS" else "NEEDS_REVIEW (auto-upload gated until warnings resolved)"
     report_lines += [
         "-" * 72,
         f"Total Shots      : {len(shots)} (Dynamic={dyn_count}, Static={static_count})",
         f"Total Spoken     : {total_words} words (Est. Runtime ~{est_total_min:.1f} min)",
         f"Auto-Fixes Made  : {total_fixes}",
         f"QA Status        : {qa_status}",
-        "Result           : READY FOR BROADCAST RENDER (<=120 min Hybrid Pipeline)",
+        f"Result           : {result_line}",
     ]
 
     if apply_fix:
@@ -273,7 +292,8 @@ def proofread_storyboard(sb_path: Path, apply_fix: bool = True, provider_overrid
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--storyboard", required=True)
-    p.add_argument("--fix", action="store_true", default=True)
+    p.add_argument("--fix", dest="fix", action="store_true", default=True, help="Apply auto-fixes (default)")
+    p.add_argument("--no-fix", dest="fix", action="store_false", help="Audit-only dry run without modifying storyboard")
     p.add_argument("--provider", default="", help="Override: local_rules | local_llm | cloud_llm")
     p.add_argument("--model", default="", help="Override model name")
     args = p.parse_args()

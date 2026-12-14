@@ -198,6 +198,79 @@ def build_fixture_overlay(out_path: Path, meta: dict, fixture: dict, subtitle: s
     img.save(out_path)
 
 
+def _wrap_lines(text: str, max_chars: int, max_lines: int) -> list[str]:
+    words = (text or "").split()
+    lines, cur = [], []
+    for w in words:
+        cand = " ".join(cur + [w])
+        if len(cand) <= max_chars:
+            cur.append(w)
+        else:
+            if cur:
+                lines.append(" ".join(cur))
+            cur = [w]
+    if cur:
+        lines.append(" ".join(cur))
+    return lines[:max_lines]
+
+
+def build_news_card_overlay(out_path: Path, meta: dict, shot: dict):
+    """Crisp Pillow TV Sports News Board overlay so Headline, Source, and Key Facts are 100% accurate (zero AI text hallucination)."""
+    img = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+
+    # Top-left LIVE LONDON Sports Desk badge
+    f_live = load_font(FONT_BOLD, 18)
+    f_date = load_font(FONT_NARROW_BOLD, 16)
+    draw_rounded_rect(draw, (32, 24, 152, 60), 6, (200, 32, 42, 240))
+    draw.text((46, 32), "LIVE · UK", font=f_live, fill=(255, 255, 255, 255))
+    draw_rounded_rect(draw, (158, 24, 420, 60), 6, (10, 24, 58, 230), outline=(108, 171, 221, 180), width=1)
+    draw.text((172, 33), f"CHELSEA DAILY  |  {meta.get('away_name', '')}", font=f_date, fill=(230, 242, 255, 255))
+
+    # Right-side crisp Broadcast News Graphic Card (leaves left third open for stickman anchor)
+    px0, py0, px1, py1 = 470, 74, WIDTH - 36, 548
+    draw_rounded_rect(draw, (px0, py0, px1, py1), 14, (10, 20, 46, 228), outline=(108, 171, 221, 200), width=2)
+
+    # Top header strip inside news card
+    tag = (shot.get("tag") or "CHELSEA SPORTS NEWS").upper()
+    draw_rounded_rect(draw, (px0 + 18, py0 + 16, px1 - 18, py0 + 50), 6, (3, 70, 148, 245))
+    draw.text((px0 + 30, py0 + 23), tag[:58], font=load_font(FONT_NARROW_BOLD, 18), fill=(255, 224, 90, 255))
+
+    # Headline
+    f_hl = load_font(FONT_BOLD, 25)
+    hl_lines = _wrap_lines(shot.get("headline", ""), max_chars=42, max_lines=3)
+    y = py0 + 66
+    for ln in hl_lines:
+        draw.text((px0 + 22, y), ln, font=f_hl, fill=(255, 255, 255, 255))
+        y += 32
+
+    draw.line((px0 + 22, y + 8, px1 - 22, y + 8), fill=(108, 171, 221, 120), width=1)
+    y += 22
+
+    # Structured Bullets (Source + Key Brief points)
+    f_btag = load_font(FONT_BOLD, 16)
+    f_btxt = load_font(FONT_REG, 19)
+    for b_item in (shot.get("bullets") or [])[:4]:
+        if isinstance(b_item, (list, tuple)) and len(b_item) >= 2:
+            b_lbl, b_val = str(b_item[0]).upper(), str(b_item[1])
+        else:
+            b_lbl, b_val = "BRIEF", str(b_item)
+        if y > py1 - 48:
+            break
+        draw.text((px0 + 22, y), f"▸ {b_lbl}", font=f_btag, fill=(108, 171, 221, 255))
+        y += 22
+        for bl in _wrap_lines(b_val, max_chars=56, max_lines=4):
+            if y > py1 - 28:
+                break
+            draw.text((px0 + 34, y), bl, font=f_btxt, fill=(235, 242, 255, 255))
+            y += 24
+        y += 10
+
+    # Bottom news ticker bar
+    draw_subtitle(draw, shot.get("headline", "") or shot.get("subtitle", ""), tag)
+    img.save(out_path)
+
+
 def build_standard_overlay(out_path: Path, meta: dict, subtitle: str, tag: str):
     img = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
@@ -250,6 +323,8 @@ def main():
             build_stats_overlay(ov, meta, stats_rows, stats_note, sub)
         elif kind == "fixture":
             build_fixture_overlay(ov, meta, fixture, sub)
+        elif shot.get("headline") and shot.get("bullets"):
+            build_news_card_overlay(ov, meta, shot)
         else:
             build_standard_overlay(ov, meta, sub, tag)
 

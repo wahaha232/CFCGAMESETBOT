@@ -55,10 +55,18 @@ def _validate_public_url(url: str):
             raise ValueError(f"Blocked non-public IP {ip} for host {host}")
 
 
+class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """P2-4: Re-validate every redirect target against SSRF private/localhost IP rules."""
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _validate_public_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
 def fetch_article(url: str, max_bytes: int = 5 * 1024 * 1024) -> dict:
     _validate_public_url(url)
+    opener = urllib.request.build_opener(_SafeRedirectHandler())
     req = urllib.request.Request(url, headers={"User-Agent": BROWSER_UA, "Accept-Language": "en-GB,en;q=0.9"})
-    with urllib.request.urlopen(req, timeout=15) as resp:
+    with opener.open(req, timeout=15) as resp:
         ctype = (resp.headers.get("Content-Type") or "").lower()
         if ctype and not any(t in ctype for t in ("text/html", "text/plain", "application/xhtml", "application/xml")):
             raise ValueError(f"Unsupported Content-Type: {ctype}")
@@ -92,10 +100,23 @@ def fetch_article(url: str, max_bytes: int = 5 * 1024 * 1024) -> dict:
     return {"url": url, "title": title or url, "desc": desc, "paragraphs": paras}
 
 
-def short_spoken(text: str, max_words: int = 22) -> str:
-    t = text.replace("'", "").replace('"', "")
-    words = t.split()
-    return " ".join(words[:max_words])
+def short_spoken(text: str, max_words: int = 28) -> str:
+    """Trim cleanly at sentence boundary instead of cutting mid-sentence."""
+    t = (text or "").replace("'", "").replace('"', "").strip()
+    sents = re.split(r"(?<=[.!?])\s+", t)
+    out = []
+    count = 0
+    for s in sents:
+        w = s.split()
+        if count + len(w) <= max_words:
+            out.append(s)
+            count += len(w)
+        elif not out:
+            out.append(" ".join(w[:max_words]).rstrip(",;:") + ".")
+            break
+        else:
+            break
+    return " ".join(out)
 
 
 def build_from_urls(urls: list[str]) -> tuple[Path, Path]:

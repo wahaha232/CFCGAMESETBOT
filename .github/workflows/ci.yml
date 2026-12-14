@@ -1,0 +1,53 @@
+name: CFCGAMESETBOT CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Python Syntax & Regression Tests
+        shell: pwsh
+        run: |
+          python -c "
+          import py_compile, sys, tempfile
+          from pathlib import Path
+          sys.path.insert(0, 'core')
+          for f in sorted(Path('core').glob('*.py')):
+              py_compile.compile(str(f), doraise=True)
+          import ai_proofreader as pr
+          assert pr._check_llm_factual_integrity('Chelsea 3-3 City', 'Chelsea drew 3-3 with City')
+          assert not pr._check_llm_factual_integrity('Chelsea 3-3 City', 'Chelsea won 4-2 against City')
+          t, _ = pr.clean_spoken_script('Kickoff 20:00 Taiwan time')
+          assert '12:00' in t or '13:00' in t
+          import url_to_video_pipeline as up
+          for bad in ('http://127.0.0.1/x', 'http://localhost/y'):
+              try:
+                  up._validate_public_url(bad)
+                  raise AssertionError('SSRF bypass')
+              except ValueError:
+                  pass
+          print('ALL CI PYTHON CHECKS PASSED')
+          "
+
+      - name: Compile C# WinForms Desktop UI
+        shell: pwsh
+        run: |
+          $csc = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+          & $csc /nologo /target:winexe /optimize+ /utf8output `
+            /win32icon:core\app_icon.ico `
+            /reference:System.Windows.Forms.dll /reference:System.Drawing.dll /reference:System.Net.Http.dll `
+            /out:CFCGAMESETBOT_ci_test.exe core\CFCGAMESETBOT.cs
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Write-Host 'C# COMPILE PASSED'
