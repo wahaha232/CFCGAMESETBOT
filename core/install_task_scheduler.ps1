@@ -1,4 +1,4 @@
-﻿param(
+param(
     [switch]$WithTelegram,
     [switch]$SkipDailyOnMatchday,
     [string]$DailyFetchTime = "15:30",

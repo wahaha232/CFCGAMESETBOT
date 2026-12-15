@@ -149,7 +149,7 @@ $bgmPath = ""
 $DynamicSet = @{}
 if ($AllDynamic) {
     foreach ($s in $Shots) { $DynamicSet[$s.name] = $true }
-} else {
+} elseif ($MaxDynamicShots -gt 0) {
     $explicit = @($Shots | Where-Object { $_.PSObject.Properties['motion'] -and $_.motion -eq 'dynamic' })
     if ($explicit.Count -gt 0) {
         foreach ($s in ($explicit | Select-Object -First $MaxDynamicShots)) { $DynamicSet[$s.name] = $true }

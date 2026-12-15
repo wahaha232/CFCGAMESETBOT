@@ -1,8 +1,8 @@
-# CFCGAMESETBOT v5.4.0 — 完整功能與操作使用說明書（含全系統自動化流程）
+# CFCGAMESETBOT v5.5.0 — 完整功能與操作使用說明書（含全系統自動化流程）
 
-> **版本**：`v5.4.0` Official Portable Release  
+> **版本**：`v5.5.0` Official Portable Release  
 > **官方 GitHub**：https://github.com/wahaha232/CFCGAMESETBOT  
-> **官方發行版下載**：https://github.com/wahaha232/CFCGAMESETBOT/releases/tag/v5.4.0  
+> **官方發行版下載**：https://github.com/wahaha232/CFCGAMESETBOT/releases/tag/v5.5.0  
 > **適用系統**：Windows 10 / 11 (x64) 攜帶版（免安裝、解壓即用）
 
 ---
@@ -23,12 +23,12 @@
 
 ```text
 G:\CFCGAMESETBOT\
-├── CFCGAMESETBOT_v5.4.0.exe                  # 主程式執行檔（雙擊即開）
+├── CFCGAMESETBOT_v5.5.0.exe                  # 主程式執行檔（雙擊即開）
 ├── version.json                              # 雲端更新版本清單（綁定 GitHub Releases）
 ├── CHANGELOG.md                              # 版本更新紀錄
 ├── README.md                                 # 專案簡介
-├── CFCGAMESETBOT_v5.4.0_完整程式碼.txt        # 全專案原始碼彙整檔
-├── CFCGAMESETBOT_v5.4.0_完整功能與使用說明.md  # 本說明書
+├── CFCGAMESETBOT_v5.5.0_完整程式碼.txt        # 全專案原始碼彙整檔
+├── CFCGAMESETBOT_v5.5.0_完整功能與使用說明.md  # 本說明書
 ├── core\                                     # 所有核心程式與資源
 │   ├── CFCGAMESETBOT.cs                      # Windows 桌面 UI 原始碼 (C# WinForms)
 │   ├── app_icon.ico                          # 專屬應用程式圖示
@@ -60,7 +60,7 @@ G:\CFCGAMESETBOT\
 
 ## 三、介面五大分頁功能詳解
 
-雙擊 `CFCGAMESETBOT_v5.4.0.exe` 開啟後，頂部常駐 **英國當地時間 (GMT/BST) ＋ 台北時間** 即時雙時區時鐘，按最小化可縮至右下角 **系統匣圖示 (System Tray)** 常駐背景。
+雙擊 `CFCGAMESETBOT_v5.5.0.exe` 開啟後，頂部常駐 **英國當地時間 (GMT/BST) ＋ 台北時間** 即時雙時區時鐘，按最小化可縮至右下角 **系統匣圖示 (System Tray)** 常駐背景。
 
 ### 1. 「🏠 主控制台」分頁
 - **自動化監控控制**：
@@ -207,7 +207,7 @@ powershell -ExecutionPolicy Bypass -File "G:\CFCGAMESETBOT\core\install_task_sch
 
 ## 六、常見問題與排除（FAQ）
 
-- **Q1：一定要把 `CFCGAMESETBOT_v5.4.0.exe` 開著才會自動跑嗎？**  
+- **Q1：一定要把 `CFCGAMESETBOT_v5.5.0.exe` 開著才會自動跑嗎？**  
   不需要。只要在「YouTube API 與排程上傳」分頁按過一次 **「📅 一鍵寫入 Windows 自動排程」**，Windows 工作排程器就會在指定時間自動於背景執行所有流程；想即時監控進度時再開啟 UI（或最小化到系統匣）即可。
 - **Q2：如何新增或修改想追蹤的英國記者個人社群帳號？**  
   在「☁️ 雲端更新與系統設定」按「開啟自訂消息來源」，編輯 `data\sources.json` 中的 `x_journalist_handles`（X 帳號）與 `bluesky_handles`（Bluesky 帳號），存檔即生效。

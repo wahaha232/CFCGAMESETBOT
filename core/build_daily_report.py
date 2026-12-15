@@ -401,6 +401,87 @@ def compose_2min_script(story_num: int, item: dict, excerpt: str, date_spoken: s
     )
 
 
+def fetch_espn_table_and_next() -> tuple[list[dict], dict]:
+    """Fetch live Premier League Top 6 (+ Chelsea) standings and Chelsea's next fixture (UK local time)."""
+    table_rows = []
+    next_fix = {
+        "competition": "PREMIER LEAGUE · UPCOMING FIXTURE",
+        "home_team": "CHELSEA",
+        "away_team": "TBD",
+        "kickoff_uk": "TBD (UK LOCAL TIME)",
+        "venue": "STAMFORD BRIDGE, LONDON",
+    }
+    # 1) Premier League standings
+    try:
+        raw = http_get("https://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings", timeout=10)
+        data = json.loads(raw)
+        entries = data.get("children", [{}])[0].get("standings", {}).get("entries", [])
+        parsed = []
+        for idx, e in enumerate(entries, 1):
+            t = e.get("team", {})
+            stats = {s.get("name"): s.get("displayValue", "0") for s in e.get("stats", [])}
+            parsed.append({
+                "pos": stats.get("rank", str(idx)),
+                "team": t.get("shortDisplayName") or t.get("displayName", "Team"),
+                "abbr": t.get("abbreviation", "").upper(),
+                "p": stats.get("gamesPlayed", "0"),
+                "gd": stats.get("pointDifferential", "0"),
+                "pts": stats.get("points", "0"),
+            })
+        top6 = parsed[:6]
+        if not any(r["abbr"] == "CHE" for r in top6):
+            che = next((r for r in parsed if r["abbr"] == "CHE"), None)
+            if che:
+                top6.append(che)
+        table_rows = top6
+    except Exception:
+        pass
+
+    # 2) Chelsea next upcoming fixture across competitions
+    try:
+        upcoming = []
+        for league in ("eng.1", "uefa.champions", "uefa.europa.conf", "eng.fa", "eng.league_cup"):
+            try:
+                raw = http_get(f"https://site.api.espn.com/apis/site/v2/sports/soccer/{league}/teams/363/schedule", timeout=8)
+                for ev in json.loads(raw).get("events", []):
+                    comp = (ev.get("competitions") or [{}])[0]
+                    if comp.get("status", {}).get("type", {}).get("state") == "pre":
+                        upcoming.append((ev.get("date", ""), league, ev))
+            except Exception:
+                continue
+        upcoming.sort(key=lambda x: x[0])
+        if upcoming:
+            dt_str, lg, ev = upcoming[0]
+            comp = (ev.get("competitions") or [{}])[0]
+            comps = comp.get("competitors", [])
+            nh = next((c for c in comps if c.get("homeAway") == "home"), comps[0])
+            na = next((c for c in comps if c.get("homeAway") == "away"), comps[-1])
+            ndt = datetime.fromisoformat(dt_str.replace("Z", "+00:00")).astimezone(TZ_UK)
+            tz_lbl = ndt.tzname() or "UK"
+            next_fix = {
+                "competition": f"NEXT FIXTURE  |  {lg.upper()}",
+                "home_team": nh.get("team", {}).get("displayName", "Chelsea"),
+                "away_team": na.get("team", {}).get("displayName", "Opponent"),
+                "kickoff_uk": ndt.strftime(f"%a %d %b · %H:%M {tz_lbl} (UK LOCAL TIME)").upper(),
+                "venue": comp.get("venue", {}).get("fullName", "Stamford Bridge").upper(),
+            }
+    except Exception:
+        pass
+    return table_rows, next_fix
+
+
+def pick_story_asset(title: str, excerpt: str = "") -> str:
+    """Map each Chelsea news story to the matching curated fixed whiteboard stickman illustration."""
+    text = f"{title} {excerpt}".lower()
+    if any(k in text for k in ("injur", "fitness", "scan", "medical", "hamstring", "knee", "ankle", "ruled out", "sidelined", "physio", "knock")):
+        return "04_topic_injury.png"
+    if any(k in text for k in ("transfer", "sign", "bid", "contract", "loan", "target", "deal", "fee", "window", "release clause", "linked with")):
+        return "03_topic_transfer.png"
+    if any(k in text for k in ("lineup", "predicted xi", "chelsea xi", "tactic", "formation", "starting", "system", "pressing", "defend", "midfield", "alonso", "maresca")):
+        return "05_topic_tactics.png"
+    return "02_anchor_news.png"
+
+
 def build_daily_report(out_dir: Path = DAILY_DIR, slot: str = "") -> tuple[Path, Path]:
     now_uk = datetime.now(TZ_UK)
     tz_lbl = now_uk.tzname() or "UK"
@@ -472,20 +553,25 @@ def build_daily_report(out_dir: Path = DAILY_DIR, slot: str = "") -> tuple[Path,
     lines.append("")
     txt_path.write_text("\n".join(lines), encoding="utf-8")
 
-    # Build 7-scene (~10-minute) Sports News Broadcast Storyboard: Studio Intro + 5 Deep 2-Min News Desk Segments + Studio Outro
+    # Fetch live Premier League standings + Chelsea next fixture (UK local time)
+    table_rows, next_fix = fetch_espn_table_and_next()
+
+    # Build 8-scene (~10-minute) Curated Whiteboard Stickman Broadcast Storyboard:
+    # 01 Intro + 02-06 Top 5 Deep 2-Min Stories + 07 Live League Table & Next Fixture + 08 Outro
     slug = f"{file_prefix}_Chelsea_Daily_SportsNews_10Min"
     shots = [
         {
             "name": "01_studio_intro",
-            "motion": "dynamic",
+            "motion": "static",
+            "asset": "01_anchor_intro.png",
             "tag": f"LIVE · LONDON SPORTS DESK · {date_disp} ({tz_lbl})",
-            "headline": f"CHELSEA DAILY SPORTS NEWS: TOP 5 STORIES ({date_spoken})",
-            "bullets": [(f"HEADLINE {i+1}", safe_speak(it["title"], 14)) for i, it in enumerate(top5[:3])],
-            "overlay": "std",
-            "subtitle": f"Good day and welcome live to our London sports studio! This is Chelsea Daily Sports News for {date_spoken}. Over the next ten minutes, we bring you the five biggest Chelsea headlines from Britain's most trusted football media and club insiders, with a full two-minute broadcast breakdown of every story.",
+            "headline": f"CHELSEA DAILY SPORTS NEWS: TOP 5 ({date_spoken})",
+            "bullets": [(f"TOP {i+1}", safe_speak(it["title"], 14)) for i, it in enumerate(top5[:4])],
+            "overlay": "news_card",
+            "subtitle": f"Good day and welcome live to our London sports desk! This is Chelsea Daily Sports News for {date_spoken}. Over the next ten minutes, we bring you today's five biggest Chelsea headlines from Britain's most trusted football media, followed by the latest Premier League standings and upcoming fixture.",
             "action": "reporter",
-            "img_prompt": f"{STUDIO_STYLE_BASE} Cheerful British female stickman sports reporter wearing a Chelsea royal-blue scarf standing on the LEFT third of the frame holding a pointer toward the clean blank right-hand dot-grid area, cute hand-drawn football doodle beside her desk.",
-            "vid_prompt": f"Smooth 2D hand-drawn whiteboard stickman animation starting from <Picture 1>. Keep exact crisp black-ink stickman style on white dot-grid background with NO photorealistic humans and NO text. The stickman reporter gently waves her pointer toward the blank right side with a steady friendly smile (no talking-head lip movement). {VOICE_STYLE}",
+            "img_prompt": f"{STUDIO_STYLE_BASE} Cheerful British female stickman sports reporter wearing a Chelsea royal-blue scarf.",
+            "vid_prompt": f"Smooth 2D whiteboard stickman broadcast intro. {VOICE_STYLE}",
         }
     ]
 
@@ -493,51 +579,71 @@ def build_daily_report(out_dir: Path = DAILY_DIR, slot: str = "") -> tuple[Path,
         excerpt = fetch_article_excerpt(it.get("link", ""))
         script_2m = compose_2min_script(idx, it, excerpt, date_spoken)
         topic_short = safe_speak(it["title"], 14)
-        # Alternate Sports Broadcast visual layouts: Stories 1, 3, 5 = OTS Illustration Diagram; Stories 2, 4 = Broadcast Text Graphic Card
         is_text_card = (idx in (2, 4))
         pres_mode = "text_card" if is_text_card else "diagram"
-        if is_text_card:
-            img_p = (
-                f"{STUDIO_STYLE_BASE} British female stickman sports anchor in a royal-blue scarf seated at a small hand-drawn desk "
-                f"on the LEFT third of the frame gesturing cleanly toward the right; keep the right two-thirds completely empty clean white dot-grid background for crisp text overlay."
-            )
-        else:
-            img_p = (
-                f"{STUDIO_STYLE_BASE} On the LEFT third of the frame, draw a cute hand-drawn Chelsea royal-blue stickman football action doodle "
-                f"related to: {topic_short}, with a smiling stickman presenter pointing toward the right; keep the right two-thirds completely clean blank dot-grid space for news graphic overlay."
-            )
+        asset_file = pick_story_asset(it["title"], excerpt)
         shots.append({
             "name": f"{idx+1:02d}_news_desk_story_{idx}",
-            "motion": "static" if is_text_card else "dynamic",
+            "motion": "static",
+            "asset": asset_file,
             "presentation": pres_mode,
-            "tag": f"BREAKING {idx}/5 ({'TEXT BRIEF' if is_text_card else 'VISUAL BRIEF'}) · {it['source'].upper()[:22]}",
-            "headline": it["title"][:95],
+            "tag": f"STORY {idx}/5 · {it['source'].upper()[:28]}",
+            "headline": it["title"][:100],
             "bullets": [
-                ("NEWS DESK SOURCE", f"{it['source']} (Weight: {it['score']})"),
-                ("KEY POINTS" if is_text_card else "VISUAL BRIEF", (excerpt[:165] + "...") if excerpt else it["title"]),
+                ("SOURCE & WEIGHT", f"{it['source']} (Newsroom Score: {it['score']})"),
+                ("KEY DETAILS", (excerpt[:190] + "...") if excerpt else it["title"]),
+                ("UK TIME STAMP", f"Reported {date_disp} {now_uk.strftime('%H:%M')} {tz_lbl} (UK Local Time)"),
             ],
-            "overlay": "std",
+            "overlay": "news_card",
             "subtitle": script_2m,
-            "img_prompt": img_p,
-            "vid_prompt": f"Smooth 2D hand-drawn whiteboard stickman comic animation starting from <Picture 1>. Keep exact crisp black-ink stickman style on white dot-grid background with NO photorealistic humans. The stickman sports anchor gestures naturally while presenting the story. {VOICE_STYLE}",
+            "img_prompt": f"{STUDIO_STYLE_BASE} Topic {idx}: {topic_short}",
+            "vid_prompt": f"Smooth 2D whiteboard stickman broadcast segment. {VOICE_STYLE}",
         })
 
+    # Scene 07: Live League Table & Upcoming Fixture
+    che_row = next((r for r in table_rows if r["abbr"] == "CHE"), None)
+    table_spoken = (
+        f"Before we wrap up, let us check the latest Premier League table and Chelsea's upcoming schedule. "
+        f"{('Chelsea currently sit number ' + str(che_row['pos']) + ' in the Premier League on ' + str(che_row['pts']) + ' points from ' + str(che_row['p']) + ' matches. ') if che_row else ''}"
+        f"Next up on the calendar: {next_fix['home_team']} face {next_fix['away_team']} at {next_fix['venue']}, "
+        f"with kickoff scheduled for {next_fix['kickoff_uk']}."
+    )
     shots.append({
-        "name": "07_studio_outro",
-        "motion": "dynamic",
+        "name": "07_league_table_fixtures",
+        "motion": "static",
+        "asset": "06_league_table_fixtures.png",
+        "tag": f"PREMIER LEAGUE TABLE & NEXT FIXTURE · {tz_lbl}",
+        "headline": "PREMIER LEAGUE STANDINGS & UPCOMING FIXTURE",
+        "table_rows": table_rows,
+        "next_fixture": next_fix,
+        "overlay": "league_table",
+        "subtitle": table_spoken,
+        "img_prompt": f"{STUDIO_STYLE_BASE} League table and fixtures whiteboard.",
+        "vid_prompt": f"Smooth 2D whiteboard stickman standings segment. {VOICE_STYLE}",
+    })
+
+    shots.append({
+        "name": "08_studio_outro",
+        "motion": "static",
+        "asset": "07_anchor_outro.png",
         "tag": f"CHELSEA SPORTS NEWS WRAP-UP · {now_uk.strftime('%H:%M')} {tz_lbl}",
-        "headline": "THAT'S YOUR CHELSEA DAILY SPORTS NEWS!",
-        "bullets": [("LONDON STUDIO TIME", f"Updated {now_uk.strftime('%Y-%m-%d %H:%M')} {tz_lbl} (UK Local Time)")],
-        "overlay": "fixture",
-        "subtitle": f"That wraps up our ten-minute Chelsea Daily Sports News bulletin from London for {date_spoken}. Thank you for joining us at the sports desk — subscribe and stay tuned for our next live matchday report straight from Stamford Bridge!",
+        "headline": "THANK YOU FOR WATCHING CHELSEA DAILY!",
+        "bullets": [
+            ("NEXT MATCH", f"{next_fix['home_team']} vs {next_fix['away_team']}"),
+            ("KICKOFF (UK)", next_fix["kickoff_uk"]),
+            ("LONDON STUDIO", f"Updated {date_disp} {now_uk.strftime('%H:%M')} {tz_lbl}"),
+        ],
+        "overlay": "news_card",
+        "subtitle": f"That completes our Chelsea Daily Sports News bulletin from London for {date_spoken}. Thank you for watching — subscribe and join us again tomorrow for the latest from Cobham and Stamford Bridge!",
         "action": "reporter",
-        "img_prompt": f"{STUDIO_STYLE_BASE} Wide closing studio shot of the British female stickman sports anchor smiling and waving a royal-blue scarf at the hand-drawn sports desk, whiteboard backdrop displaying 'CHELSEA DAILY SPORTS NEWS · STAY TUNED' with a cute Stamford Bridge doodle.",
-        "vid_prompt": f"Smooth 2D hand-drawn whiteboard stickman animation starting from <Picture 1>. Keep exact crisp black-ink stickman style on white dot-grid background with NO photorealistic humans. The stickman anchor waves cheerfully to sign off. {VOICE_STYLE}",
+        "img_prompt": f"{STUDIO_STYLE_BASE} Closing studio sign-off.",
+        "vid_prompt": f"Smooth 2D whiteboard stickman outro. {VOICE_STYLE}",
     })
 
     sb = {
         "meta": {
             "slug": slug,
+            "render_engine": "daily_fast_assets",
             "home_name": "CHELSEA DAILY TOP 5",
             "away_name": date_disp,
             "home_abbr": "CFC",
@@ -550,13 +656,14 @@ def build_daily_report(out_dir: Path = DAILY_DIR, slot: str = "") -> tuple[Path,
         },
         "stats_rows": [],
         "stats_note": "",
+        "table_rows": table_rows,
         "next_fixture": {
-            "competition": f"CHELSEA DAILY TOP 5  |  {date_disp}",
-            "home_team": "UK TIER-1 PRESS",
-            "away_team": "SOCIAL & INSIDERS",
-            "kickoff_tw": f"UPDATED {now_uk.strftime('%Y-%m-%d %H:%M')} {tz_lbl} (UK LOCAL TIME)",
-            "venue": "BBC · GUARDIAN · SKY · TELEGRAPH · TIMES · ATHLETIC",
-            "standing_note": "CFCGAMESETBOT v5.0.0 OFFICIAL RELEASE",
+            "competition": next_fix["competition"],
+            "home_team": next_fix["home_team"],
+            "away_team": next_fix["away_team"],
+            "kickoff_tw": next_fix["kickoff_uk"],
+            "venue": next_fix["venue"],
+            "standing_note": "CFCGAMESETBOT v5.5.0 CURATED STICKMAN STUDIO",
         },
         "shots": shots,
     }

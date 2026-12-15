@@ -254,6 +254,20 @@ def run_daily_report_once(send_telegram: bool, dry_run: bool, skip_matchday: boo
         txt_path, sb_path = build_daily_report(DAILY_DIR)
         print(f"[DAILY] Report TXT: {txt_path}", flush=True)
         print(f"[DAILY] Storyboard: {sb_path}", flush=True)
+
+    # Use fast curated Whiteboard Stickman renderer (~2-3 min, <35MB) when storyboard specifies daily_fast_assets
+    if not dry_run:
+        try:
+            sb_obj = json.loads(sb_path.read_text(encoding="utf-8"))
+            if sb_obj.get("meta", {}).get("render_engine") == "daily_fast_assets":
+                proof_py = Path(__file__).resolve().parent / "ai_proofreader.py"
+                fast_py = Path(__file__).resolve().parent / "render_daily_fast.py"
+                if proof_py.exists():
+                    subprocess.run([sys.executable, str(proof_py), "--storyboard", str(sb_path), "--fix"], check=False)
+                subprocess.run([sys.executable, str(fast_py), "--storyboard", str(sb_path)], check=True)
+                return
+        except Exception as e:
+            print(f"[DAILY-FAST WARN] {e}; falling back to ComfyUI pipeline.", flush=True)
     trigger_comfyui_minimax(sb_path, txt_path, send_telegram=send_telegram, dry_run=dry_run, job_type="daily")
 
 

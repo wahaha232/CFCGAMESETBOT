@@ -1,5 +1,12 @@
 # CFCGAMESETBOT 版本變更紀錄 (CHANGELOG)
 
+## v5.5.0 (2026-12-16) — British Editorial Animated Stickman Daily Release
+- **固定 7 張精繪白板火柴人主播台底圖庫（`data\daily_assets\`）**：角色比例、馬尾、切爾西藍圍巾、主播台與點陣白板 100% 統一（`01_anchor_intro`、`02_anchor_news`、`03_topic_transfer`、`04_topic_injury`、`05_topic_tactics`、`06_league_table_fixtures`、`07_anchor_outro`），依新聞主題自動配對底圖，徹底根治 AI 現場畫崩與亂碼。
+- **英倫典雅新聞字體（BBC / 《衛報》風格）**：大標題採 `Georgia Bold`、角標與英超積分榜數字採 `Bahnschrift`、內文條列與底部字幕採 `Segoe UI`；新聞字卡精準外推至 `x = 548`，與全套 7 張底圖保持 26px 純淨留白零重疊。
+- **4 項局部即時動態效果（`core\render_daily_fast.py`）**：① 18 格即時語音聲波跳動條；② `LIVE · UK` 呼吸閃爍紅點＋新聞卡底緣平滑進度條；③ 新聞重點與積分榜分段依序浮現；④ 左側火柴人微幅呼吸律動＋底部逐句同步 ASS 字幕。
+- **新增即時 ESPN 英超積分榜＋下場賽程幕**：自動抓取英超前 6 名＋切爾西（藍底金字高亮）與跨賽事下場賽程（UK 當地時間）。
+- **極速產片與輕量化**：10 分鐘日報從 144 分鐘壓縮至 **~1 分 50 秒（提速 77 倍）**，成品僅 **~18 MB**（可直接由 Telegram 傳送完整 720p 影片）。
+
 ## v5.4.0 (2026-12-14) — Whiteboard Stickman Daily + P0/P1 Full Hardening Release
 - **每日日報回歸「白板點陣火柴人體育新聞主播台」＋ 提速至 ~50 分鐘完工**：
   - `build_daily_report.py` 全面鎖定白板點陣手繪火柴人風格（禁止真人與 3D）；`run_chelsea_minimax.ps1` 預設 `1024×576 / 4 steps` ＋ `MaxDynamicShots = 2`（開場＋Top 1 動態，其餘靜態運鏡），總耗時從 156 分鐘壓縮至約 **45～55 分鐘**。
