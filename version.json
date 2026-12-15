@@ -1,6 +1,6 @@
 {
-  "version": "5.5.0",
+  "version": "5.6.0",
   "release_date": "2026-12-16",
-  "download_url": "https://github.com/wahaha232/CFCGAMESETBOT/releases/latest/download/CFCGAMESETBOT_v5.5.0_Portable.zip",
-  "notes": "v5.5.0 (British Editorial Curated Stickman Daily): 每日日報全面升級為 7 張固定高顏值 Nano Banana 3 白板火柴人主播台底圖庫（角色與畫風 100% 統一、零重疊新聞卡）、BBC/衛報英倫字體（Georgia Bold + Bahnschrift + Segoe UI）、即時 ESPN 英超積分榜與下場賽程、4 項局部即時動態效果（18 格語音聲波跳動條＋直播閃爍紅點＋分段進度條＋重點條列依序浮現）與逐句同步字幕，10 分鐘日報從 144 分鐘大幅壓縮至 ~1 分 50 秒完工（~18MB 可直傳 Telegram）。"
+  "download_url": "https://github.com/wahaha232/CFCGAMESETBOT/releases/latest/download/CFCGAMESETBOT_v5.6.0_Portable.zip",
+  "notes": "v5.6.0 (Chelsea Daily Chronicle Broadsheet Edition): 新聞字卡與英超即時積分榜全面升級為《THE CHELSEA DAILY CHRONICLE》英倫頭版報紙樣式（象牙白新聞紙＋Georgia Bold 經典英倫報頭與襯線體＋史丹福橋手繪淡雅浮水印），搭配 7 張固定白板火柴人底圖、4 項即時動態效果與逐句同步字幕，10 分鐘日報 ~1 分 50 秒極速完工（~18MB 可直傳 Telegram）。"
 }

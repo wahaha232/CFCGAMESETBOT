@@ -11,7 +11,7 @@ namespace CFCGameSetBot
 {
     public class MainForm : Form
     {
-        private const string AppVersion = "5.5.0";
+        private const string AppVersion = "5.6.0";
         private readonly string ProjectRoot;
         private readonly string CoreDir;
         private readonly string DataDir;

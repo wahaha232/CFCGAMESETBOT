@@ -1,5 +1,9 @@
 # CFCGAMESETBOT 版本變更紀錄 (CHANGELOG)
 
+## v5.6.0 (2026-12-16) — The Chelsea Daily Chronicle (Broadsheet Newspaper Edition)
+- **英倫頭版報紙樣式（《THE CHELSEA DAILY CHRONICLE》）＋ 史丹福橋浮水印**：
+  - 右側新聞字卡與第 7 幕英超即時積分榜全面升級為象牙白英倫報紙頭版排版（經典雙線報頭、`Georgia Bold` 頭條襯線體、`Georgia Italic` 記者署名欄、切爾西藍欄目條），並於報紙內頁疊入淡雅手繪 **史丹福橋球場線稿浮水印**（`data\daily_assets\bg_stamford_bridge.png`），頁尾與進度條完全零重疊。
+
 ## v5.5.0 (2026-12-16) — British Editorial Animated Stickman Daily Release
 - **固定 7 張精繪白板火柴人主播台底圖庫（`data\daily_assets\`）**：角色比例、馬尾、切爾西藍圍巾、主播台與點陣白板 100% 統一（`01_anchor_intro`、`02_anchor_news`、`03_topic_transfer`、`04_topic_injury`、`05_topic_tactics`、`06_league_table_fixtures`、`07_anchor_outro`），依新聞主題自動配對底圖，徹底根治 AI 現場畫崩與亂碼。
 - **英倫典雅新聞字體（BBC / 《衛報》風格）**：大標題採 `Georgia Bold`、角標與英超積分榜數字採 `Bahnschrift`、內文條列與底部字幕採 `Segoe UI`；新聞字卡精準外推至 `x = 548`，與全套 7 張底圖保持 26px 純淨留白零重疊。
