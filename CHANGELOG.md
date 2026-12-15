@@ -1,5 +1,10 @@
 # CFCGAMESETBOT 版本變更紀錄 (CHANGELOG)
 
+## v5.7.0 (2026-12-16) — Photorealistic Folded Newspaper + Anchor-Free Scenario Library
+- **📰 擬真摺疊實體報紙底圖（`bg_newspaper_realistic.png`）**：以 Nano Banana 3 擬真攝影棚空白摺疊報紙為底，結合真實油墨正片疊底（Multiply）讓頭條、內文與史丹福橋浮水印自然貼合紙張纖維與中央摺痕。
+- **🎨 僅片頭／片尾出現女主播 ＋ 新聞純情境示意圖庫**：新增 5 張無主播純情境白板火柴人底圖（`scene_transfer_signing`、`scene_injury_medical`、`scene_tactics_whiteboard`、`scene_var_referee`、`scene_training_cobham`，共 12 組主題映射），新聞播報段落不再重複出現女主播。
+- **🌐 擴充倫敦／英國媒體與 X (Twitter) 切爾西記者名單（`data\sources.json`）**：新增 Evening Standard、Football.London、Metro、Independent、Daily Mail 與 12 位切爾西主力記者 X 帳號追蹤。
+
 ## v5.6.0 (2026-12-16) — The Chelsea Daily Chronicle (Broadsheet Newspaper Edition)
 - **英倫頭版報紙樣式（《THE CHELSEA DAILY CHRONICLE》）＋ 史丹福橋浮水印**：
   - 右側新聞字卡與第 7 幕英超即時積分榜全面升級為象牙白英倫報紙頭版排版（經典雙線報頭、`Georgia Bold` 頭條襯線體、`Georgia Italic` 記者署名欄、切爾西藍欄目條），並於報紙內頁疊入淡雅手繪 **史丹福橋球場線稿浮水印**（`data\daily_assets\bg_stamford_bridge.png`），頁尾與進度條完全零重疊。

@@ -1,10 +1,10 @@
 """
-CFCGAMESETBOT v5.5.0 — Animated Fixed-Asset Whiteboard Stickman Daily Broadcast Renderer (~3-4 min for 10-min 720p MP4)
-Includes 4 real-time broadcast motion elements (not static slideshow, YouTube-friendly):
-  1. Real-time Audio-Reactive Broadcast Equalizer Waveform synced to British female anchor's voice
-  2. Gentle Anchor Breathing / Subtle Desk Motion + Real-time Speaking Indicator Ring
-  3. Pulsing Red 'LIVE · UK' Broadcast Dot + Smooth Segment Progress Bar across News Card
-  4. Staggered Bullet-Point Reveal Animation (Headline -> Bullet 1 -> Bullet 2 -> Bullet 3) + Synced ASS Subtitles
+CFCGAMESETBOT v5.7.0 — Photorealistic Folded Newspaper + 15-Scene Curated Whiteboard Stickman Daily Renderer (~2 min)
+- Intro & Outro: British female stickman sports anchor (01_anchor_intro.png / 07_anchor_outro.png)
+- News Stories: Anchor-free topic-matched whiteboard stickman scenario diagrams (12 scenarios)
+- Right Side: Photorealistic folded 'CHELSEA DAILY NEWS' newspaper (bg_newspaper_realistic.png) with real-ink Multiply blending
+  + subtle Stamford Bridge watermark + classic multi-column news layout / Premier League Sports Page
+- Real-time Motion HUD: 18-bar audio-reactive equalizer, pulsing LIVE dot, progress bar, staggered reveal & synced ASS subtitles
 """
 import argparse
 import asyncio
@@ -27,14 +27,15 @@ FFMPEG_DEFAULT = r"G:\AIMUSIC\AI_Music\tools\ffmpeg\bin\ffmpeg.exe"
 DEFAULT_VOICE = "en-GB-SoniaNeural"
 
 WIDTH, HEIGHT = 1280, 720
-ANIM_FPS = 12  # Smooth 2D broadcast cartoon framerate (fast CPU render, ~2 min for full 10-min video)
-# British Editorial Typography (BBC / Guardian style): Georgia Bold headlines, Bahnschrift PL badges/stats, Segoe UI body
+ANIM_FPS = 12
 FONT_BOLD = r"C:\Windows\Fonts\georgiab.ttf"
 FONT_ITALIC = r"C:\Windows\Fonts\georgiai.ttf"
 FONT_BODY = r"C:\Windows\Fonts\georgia.ttf"
+FONT_IMPACT = r"C:\Windows\Fonts\arialbd.ttf"
 FONT_REG = r"C:\Windows\Fonts\segoeui.ttf"
 FONT_NARROW_BOLD = r"C:\Windows\Fonts\bahnschrift.ttf"
 STADIUM_BG_FILE = ASSETS_DIR / "bg_stamford_bridge.png"
+NEWSPAPER_BG_FILE = ASSETS_DIR / "bg_newspaper_realistic.png"
 
 
 def load_font(path: str, size: int):
@@ -72,7 +73,6 @@ def get_audio_duration(ffmpeg_exe: str, audio_path: Path) -> float:
 
 
 def extract_rms_per_frame(ffmpeg_exe: str, mp3_path: Path, wav_path: Path, fps: int, n_frames: int) -> np.ndarray:
-    """Convert MP3 to mono 16kHz WAV and compute normalized RMS amplitude per video frame (0.0..1.0)."""
     subprocess.run([
         ffmpeg_exe, "-y", "-hide_banner", "-loglevel", "error",
         "-i", str(mp3_path), "-ac", "1", "-ar", "16000", "-f", "wav", str(wav_path)
@@ -130,7 +130,7 @@ def build_synced_ass(text: str, total_dur: float, ass_path: Path):
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, "
         "Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, "
         "Alignment, MarginL, MarginR, MarginV, Encoding\n"
-        "Style: Ticker,Segoe UI,24,&H00FFFFFF,&H000000FF,&H0018100A,&HB408142E,-1,0,0,0,100,100,0,0,3,2,0,2,55,55,22,1\n\n"
+        "Style: Ticker,Segoe UI,24,&H00FFFFFF,&H000000FF,&H0018100A,&HB408142E,-1,0,0,0,100,100,0,0,3,2,0,2,55,55,20,1\n\n"
         "[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n"
     )
     lines = [header]
@@ -145,141 +145,186 @@ def build_synced_ass(text: str, total_dur: float, ass_path: Path):
     ass_path.write_text("".join(lines), encoding="utf-8")
 
 
-def compose_board_stage(asset_img: Image.Image, meta: dict, shot: dict, reveal_bullets: int = 99, stadium_wm: Image.Image | None = None) -> Image.Image:
-    """Compose whiteboard stickman left + British Broadsheet Newspaper ('THE CHELSEA DAILY CHRONICLE') right with Stamford Bridge watermark (0px overlap)."""
-    base = asset_img.copy()
-    ov = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(ov)
+def _load_paper_template(pw: int, ph: int) -> Image.Image:
+    if NEWSPAPER_BG_FILE.exists():
+        return Image.open(NEWSPAPER_BG_FILE).convert("RGB").resize((pw, ph), Image.Resampling.LANCZOS)
+    return Image.new("RGB", (pw, ph), (244, 242, 236))
 
-    # Top-left LIVE UK badge (circle slot at x=43 for pulsing dot)
-    draw.rounded_rectangle((28, 20, 152, 56), radius=6, fill=(185, 28, 38, 245))
-    draw.text((58, 28), "LIVE · UK", font=load_font(FONT_NARROW_BOLD, 17), fill=(255, 255, 255, 255))
-    draw.rounded_rectangle((158, 20, 430, 56), radius=6, fill=(18, 28, 48, 235))
-    draw.text((172, 29), f"LONDON EDITION  |  {meta.get('away_name', '')}", font=load_font(FONT_NARROW_BOLD, 15), fill=(245, 240, 230, 255))
 
-    # British Broadsheet Newspaper Card (x=548..1250, y=36..584 -> 26px clean margin past max ink x=522)
-    px0, py0, px1, py1 = 548, 36, WIDTH - 30, 584
-    draw.rounded_rectangle((px0 + 7, py0 + 7, px1 + 7, py1 + 7), radius=6, fill=(20, 25, 35, 80))
-    draw.rounded_rectangle((px0, py0, px1, py1), radius=6, fill=(250, 246, 236, 252), outline=(35, 35, 35, 255), width=2)
+def compose_board_stage(
+    asset_img: Image.Image, meta: dict, shot: dict, reveal_bullets: int = 99,
+    paper_tpl: Image.Image | None = None, stad_wm_rgb: Image.Image | None = None
+) -> Image.Image:
+    """Compose whiteboard stickman diagram left + Photorealistic folded 'CHELSEA DAILY NEWS' right (Multiply ink printing)."""
+    px0, py0, pw, ph = 540, 18, 720, 594
+    paper = paper_tpl if paper_tpl is not None else _load_paper_template(pw, ph)
 
-    # Subtle Stamford Bridge architectural sketch watermark inside newspaper card (Option A)
-    if stadium_wm is not None:
-        ov.alpha_composite(stadium_wm, (px0 + 8, py0 + 8))
-        draw = ImageDraw.Draw(ov)
-
-    draw.rectangle((px0 + 8, py0 + 8, px1 - 8, py1 - 8), outline=(140, 130, 115, 190), width=1)
+    # 1) Print all dark ink onto a pure white canvas, then MULTIPLY onto photorealistic newsprint!
+    ink_canvas = Image.new("RGB", (pw, ph), (255, 255, 255))
+    if stad_wm_rgb is not None:
+        ink_canvas.paste(stad_wm_rgb, (55, 130))
+    draw = ImageDraw.Draw(ink_canvas)
 
     # Classic Masthead
-    f_mast = load_font(FONT_BOLD, 22)
-    f_meta = load_font(FONT_NARROW_BOLD, 15)
-    mast = "THE CHELSEA DAILY CHRONICLE"
+    f_mast = load_font(FONT_BOLD, 42)
+    mast = "CHELSEA DAILY NEWS"
     mb = draw.textbbox((0, 0), mast, font=f_mast)
-    draw.text((px0 + (px1 - px0 - (mb[2] - mb[0])) // 2, py0 + 16), mast, font=f_mast, fill=(3, 52, 118, 255))
-    draw.line((px0 + 18, py0 + 48, px1 - 18, py0 + 48), fill=(25, 25, 25, 255), width=2)
-    draw.line((px0 + 18, py0 + 52, px1 - 18, py0 + 52), fill=(3, 70, 148, 255), width=1)
+    draw.text(((pw - (mb[2] - mb[0])) // 2 - 4, 68), mast, font=f_mast, fill=(28, 28, 30))
 
-    tag = (shot.get("tag") or "LONDON SPORTS DESK").upper()
-    draw.text((px0 + 20, py0 + 58), f"LONDON · {meta.get('away_name', '')}", font=f_meta, fill=(85, 80, 72, 255))
-    tb = draw.textbbox((0, 0), tag[:38], font=f_meta)
-    draw.text((px1 - 20 - (tb[2] - tb[0]), py0 + 58), tag[:38], font=f_meta, fill=(3, 70, 148, 255))
-    draw.line((px0 + 18, py0 + 80, px1 - 18, py0 + 80), fill=(150, 142, 130, 220), width=1)
+    # Edition metadata strip
+    f_mb = load_font(FONT_IMPACT, 12)
+    f_mr = load_font(FONT_REG, 12)
+    draw.line((54, 120, pw - 62, 120), fill=(60, 60, 60), width=1)
+    date_lbl = meta.get("away_name", datetime.now().strftime("%Y-%m-%d"))
+    issue_no = date_lbl.replace("-", "")[-4:]
+    draw.text((56, 124), f"No. {issue_no}", font=f_mr, fill=(55, 55, 55))
+    mid_txt = "LONDON  ·  CHELSEA FC UK SPORTS EDITION"
+    mid_b = draw.textbbox((0, 0), mid_txt, font=f_mb)
+    draw.text(((pw - (mid_b[2] - mid_b[0])) // 2 - 4, 125), mid_txt, font=f_mb, fill=(32, 32, 32))
+    rt_txt = "Today's Edition"
+    rt_b = draw.textbbox((0, 0), rt_txt, font=f_mr)
+    draw.text((pw - 64 - (rt_b[2] - rt_b[0]), 124), rt_txt, font=f_mr, fill=(55, 55, 55))
 
     kind = shot.get("overlay", "news_card")
     if kind == "league_table":
-        # British Broadsheet Sports-Page League Table + Next Fixture
-        draw.text((px0 + 22, py0 + 88), "PREMIER LEAGUE TABLE (LIVE)", font=load_font(FONT_BOLD, 20), fill=(18, 20, 26, 255))
-        y = py0 + 118
-        draw.rectangle((px0 + 20, y, px1 - 20, y + 26), fill=(3, 52, 118, 240))
-        f_hdr = load_font(FONT_NARROW_BOLD, 15)
-        f_row = load_font(FONT_NARROW_BOLD, 17)
-        draw.text((px0 + 32, y + 5), "POS", font=f_hdr, fill=(245, 240, 230, 255))
-        draw.text((px0 + 88, y + 5), "CLUB", font=f_hdr, fill=(245, 240, 230, 255))
-        draw.text((px1 - 195, y + 5), "P", font=f_hdr, fill=(245, 240, 230, 255))
-        draw.text((px1 - 140, y + 5), "GD", font=f_hdr, fill=(245, 240, 230, 255))
-        draw.text((px1 - 75, y + 5), "PTS", font=f_hdr, fill=(255, 224, 90, 255))
-        y += 30
+        # Sports-Page Premier League Standings + Next Fixture printed onto photorealistic newspaper
+        draw.text((58, 196), "PREMIER LEAGUE TABLE  •  LIVE UK STANDINGS", font=load_font(FONT_IMPACT, 16), fill=(3, 62, 138))
+        y = 224
+        draw.rectangle((56, y, pw - 62, y + 24), fill=(30, 56, 108))
+        f_hdr = load_font(FONT_NARROW_BOLD, 14)
+        f_row = load_font(FONT_NARROW_BOLD, 16)
+        draw.text((66, y + 4), "POS", font=f_hdr, fill=(255, 255, 255))
+        draw.text((118, y + 4), "CLUB", font=f_hdr, fill=(255, 255, 255))
+        draw.text((pw - 220, y + 4), "P", font=f_hdr, fill=(255, 255, 255))
+        draw.text((pw - 170, y + 4), "GD", font=f_hdr, fill=(255, 255, 255))
+        draw.text((pw - 110, y + 4), "PTS", font=f_hdr, fill=(255, 255, 255))
+        y += 28
         for idx_r, r in enumerate((shot.get("table_rows") or [])[:7]):
             if idx_r >= reveal_bullets:
                 break
             is_che = (str(r.get("abbr", "")).upper() == "CHE" or "chelsea" in str(r.get("team", "")).lower())
-            bg = (3, 70, 148, 235) if is_che else ((238, 232, 220, 200) if idx_r % 2 == 0 else (246, 242, 232, 180))
-            fg = (255, 224, 90, 255) if is_che else (28, 30, 36, 255)
-            pts_col = (255, 224, 90, 255) if is_che else (3, 52, 118, 255)
-            draw.rectangle((px0 + 20, y, px1 - 20, y + 30), fill=bg)
-            draw.text((px0 + 36, y + 6), str(r.get("pos", "")), font=f_row, fill=fg)
-            draw.text((px0 + 88, y + 6), str(r.get("team", ""))[:20], font=f_row, fill=fg)
-            draw.text((px1 - 195, y + 6), str(r.get("p", "")), font=f_row, fill=fg)
-            draw.text((px1 - 140, y + 6), str(r.get("gd", "")), font=f_row, fill=fg)
-            draw.text((px1 - 75, y + 6), str(r.get("pts", "")), font=f_row, fill=pts_col)
-            y += 33
+            if is_che:
+                draw.rectangle((56, y, pw - 62, y + 26), fill=(195, 218, 245))
+            elif idx_r % 2 == 0:
+                draw.rectangle((56, y, pw - 62, y + 26), fill=(242, 242, 242))
+            fg = (3, 52, 118) if is_che else (35, 35, 38)
+            draw.text((70, y + 4), str(r.get("pos", "")), font=f_row, fill=fg)
+            draw.text((118, y + 4), str(r.get("team", ""))[:20], font=f_row, fill=fg)
+            draw.text((pw - 220, y + 4), str(r.get("p", "")), font=f_row, fill=fg)
+            draw.text((pw - 170, y + 4), str(r.get("gd", "")), font=f_row, fill=fg)
+            draw.text((pw - 110, y + 4), str(r.get("pts", "")), font=f_row, fill=(3, 52, 118))
+            y += 28
 
         if reveal_bullets >= 4:
             nf = shot.get("next_fixture") or {}
-            fy0 = max(y + 8, py1 - 152)
-            draw.rectangle((px0 + 20, fy0, px1 - 20, py1 - 46), fill=(242, 237, 225, 235), outline=(3, 70, 148, 240), width=2)
-            draw.text((px0 + 34, fy0 + 8), nf.get("competition", "UPCOMING FIXTURE"), font=load_font(FONT_NARROW_BOLD, 14), fill=(3, 70, 148, 255))
+            fy0 = max(y + 8, ph - 142)
+            draw.line((56, fy0, pw - 62, fy0), fill=(40, 40, 40), width=2)
+            draw.text((58, fy0 + 8), nf.get("competition", "UPCOMING FIXTURE"), font=load_font(FONT_NARROW_BOLD, 14), fill=(3, 62, 138))
             match_line = f"{nf.get('home_team', 'CHELSEA').upper()}  VS  {nf.get('away_team', 'TBD').upper()}"
-            draw.text((px0 + 34, fy0 + 28), match_line[:40], font=load_font(FONT_BOLD, 21), fill=(18, 20, 26, 255))
-            draw.text((px0 + 34, fy0 + 58), f"KICKOFF: {nf.get('kickoff_uk', 'TBD (UK LOCAL TIME)')}", font=load_font(FONT_NARROW_BOLD, 16), fill=(175, 28, 38, 255))
-            draw.text((px0 + 34, fy0 + 80), f"VENUE: {nf.get('venue', 'STAMFORD BRIDGE')}", font=load_font(FONT_BODY, 15), fill=(65, 62, 58, 255))
+            draw.text((58, fy0 + 26), match_line[:40], font=load_font(FONT_IMPACT, 22), fill=(24, 24, 28))
+            draw.text((58, fy0 + 54), f"KICKOFF: {nf.get('kickoff_uk', 'TBD (UK LOCAL TIME)')}", font=load_font(FONT_NARROW_BOLD, 15), fill=(165, 24, 34))
+            draw.text((58, fy0 + 74), f"VENUE: {nf.get('venue', 'STAMFORD BRIDGE')}", font=load_font(FONT_BODY, 14), fill=(60, 60, 62))
     else:
-        # Broadsheet Front-Page Headline + Editorial Columns
-        f_hl = load_font(FONT_BOLD, 26)
-        y = py0 + 90
-        for ln in wrap_lines(shot.get("headline", ""), max_chars=36, max_lines=3):
-            draw.text((px0 + 22, y), ln, font=f_hl, fill=(18, 20, 26, 255))
-            y += 34
-        draw.line((px0 + 22, y + 6, px1 - 22, y + 6), fill=(3, 70, 148, 200), width=2)
-        y += 16
+        # Breaking Front-Page Impact Headline + 2-Column Lower Editorial Section
+        tag = (shot.get("tag") or "BREAKING NEWS").upper()
+        draw.text((58, 196), tag[:52], font=load_font(FONT_IMPACT, 14), fill=(3, 62, 138))
 
-        draw.text((px0 + 22, y), "By London Football Desk  |  UK Sports Edition", font=load_font(FONT_ITALIC, 16), fill=(95, 88, 78, 255))
-        y += 26
+        f_big = load_font(FONT_IMPACT, 34)
+        hl_lines = wrap_lines(shot.get("headline", "").upper(), max_chars=28, max_lines=3)
+        y = 218
+        for ln in hl_lines:
+            lb = draw.textbbox((0, 0), ln, font=f_big)
+            draw.text(((pw - (lb[2] - lb[0])) // 2 - 4, y), ln, font=f_big, fill=(30, 30, 32))
+            y += 40
 
-        f_btag = load_font(FONT_BOLD, 16)
-        f_btxt = load_font(FONT_BODY, 18)
-        for idx_b, b_item in enumerate((shot.get("bullets") or [])[:4]):
-            if idx_b >= reveal_bullets:
-                break
-            if isinstance(b_item, (list, tuple)) and len(b_item) >= 2:
-                b_lbl, b_val = str(b_item[0]).upper(), str(b_item[1])
-            else:
-                b_lbl, b_val = "KEY POINT", str(b_item)
-            if y > py1 - 74:
-                break
-            draw.rectangle((px0 + 22, y + 2, px0 + 26, y + 20), fill=(3, 70, 148, 255))
-            draw.text((px0 + 34, y), b_lbl, font=f_btag, fill=(3, 52, 118, 255))
-            y += 23
-            for bl in wrap_lines(b_val, max_chars=54, max_lines=4):
-                if y > py1 - 52:
-                    break
-                draw.text((px0 + 34, y), bl, font=f_btxt, fill=(28, 28, 32, 255))
-                y += 23
-            y += 10
+        col_y0 = max(y + 10, 356)
+        draw.line((56, col_y0, pw - 62, col_y0), fill=(45, 45, 45), width=2)
+        mid_x = 442
+        draw.line((mid_x, col_y0 + 10, mid_x, ph - 58), fill=(120, 120, 120), width=1)
 
-    # Clean footer above progress bar (zero overlap!)
-    draw.line((px0 + 18, py1 - 38, px1 - 18, py1 - 38), fill=(160, 152, 140, 200), width=1)
-    draw.text((px0 + 22, py1 - 34), "STAMFORD BRIDGE DISPATCH  •  ALL TIMES UK LOCAL", font=load_font(FONT_NARROW_BOLD, 12), fill=(105, 98, 88, 255))
+        f_ch = load_font(FONT_IMPACT, 16)
+        f_cb = load_font(FONT_BODY, 14)
+        f_ci = load_font(FONT_ITALIC, 13)
 
-    return Image.alpha_composite(base, ov).convert("RGB")
+        bullets = shot.get("bullets") or []
+        if reveal_bullets >= 1:
+            draw.text((58, col_y0 + 12), "Story Highlights", font=f_ch, fill=(28, 28, 30))
+            left_lines = []
+            for b in bullets:
+                val = str(b[1]) if isinstance(b, (list, tuple)) and len(b) >= 2 else str(b)
+                lbl = str(b[0]).upper() if isinstance(b, (list, tuple)) and len(b) >= 2 else ""
+                if lbl in ("KEY DETAILS", "TOP 1", "TOP 2", "TOP 3", "TOP 4", "NEXT MATCH"):
+                    left_lines.append(val)
+            body_txt = "  •  ".join(left_lines[:3]) if left_lines else shot.get("headline", "")
+            cy = col_y0 + 36
+            for ln in wrap_lines(body_txt, max_chars=44, max_lines=6):
+                draw.text((58, cy), ln, font=f_cb, fill=(42, 42, 46))
+                cy += 20
+
+        if reveal_bullets >= 2:
+            draw.text((mid_x + 14, col_y0 + 12), "Newsroom Desk", font=f_ch, fill=(28, 28, 30))
+            src_txt = ""
+            uk_txt = f"UK Date: {date_lbl}"
+            for b in bullets:
+                if isinstance(b, (list, tuple)) and len(b) >= 2:
+                    k, v = str(b[0]).upper(), str(b[1])
+                    if "SOURCE" in k:
+                        src_txt = v
+                    elif "TIME" in k or "KICKOFF" in k or "STUDIO" in k:
+                        uk_txt = v
+            cy2 = col_y0 + 36
+            for ln in wrap_lines(src_txt or "Tier-1 UK Football Press", max_chars=26, max_lines=2):
+                draw.text((mid_x + 14, cy2), ln, font=f_ci, fill=(48, 48, 52))
+                cy2 += 18
+            for ln in wrap_lines(uk_txt, max_chars=26, max_lines=2):
+                draw.text((mid_x + 14, cy2 + 4), ln, font=f_cb, fill=(3, 62, 138))
+                cy2 += 18
+            if reveal_bullets >= 3:
+                bx = mid_x + 16
+                for idx_b, h_b in enumerate((20, 32, 24, 40, 34)):
+                    col = (3, 62, 138) if idx_b == 3 else (140, 150, 160)
+                    draw.rectangle((bx + idx_b * 34, ph - 62 - h_b, bx + idx_b * 34 + 22, ph - 62), fill=col)
+
+    # Multiply ink onto photorealistic folded newspaper so ink catches paper texture & fold creases!
+    paper_arr = np.array(paper).astype(np.float32) / 255.0
+    ink_arr = np.array(ink_canvas).astype(np.float32) / 255.0
+    printed_paper = Image.fromarray((paper_arr * ink_arr * 255.0).clip(0, 255).astype(np.uint8), "RGB")
+
+    # Crisp white category text on the real Chelsea blue ribbon strip
+    pdraw = ImageDraw.Draw(printed_paper)
+    strip_txt = "Premier League  -  Transfers  -  Injuries  -  Tactics  -  Standings  -  Fixtures"
+    sb_box = pdraw.textbbox((0, 0), strip_txt, font=load_font(FONT_BODY, 15))
+    pdraw.text(((pw - (sb_box[2] - sb_box[0])) // 2 - 4, 155), strip_txt, font=load_font(FONT_BODY, 15), fill=(246, 248, 252))
+
+    # Seamless multiply onto whiteboard stickman scene
+    base_rgb = asset_img.convert("RGB")
+    base_arr = np.array(base_rgb)
+    roi = base_arr[py0:py0 + ph, px0:px0 + pw, :].astype(np.float32) / 255.0
+    np_arr = np.array(printed_paper).astype(np.float32) / 255.0
+    base_arr[py0:py0 + ph, px0:px0 + pw, :] = (roi * np_arr * 255.0).clip(0, 255).astype(np.uint8)
+    out = Image.fromarray(base_arr, "RGB").convert("RGBA")
+
+    # Top-left LIVE UK badge
+    ov = Image.new("RGBA", (WIDTH, HEIGHT), (0, 0, 0, 0))
+    od = ImageDraw.Draw(ov)
+    od.rounded_rectangle((28, 20, 152, 56), radius=6, fill=(185, 28, 38, 245))
+    od.text((58, 28), "LIVE · UK", font=load_font(FONT_NARROW_BOLD, 17), fill=(255, 255, 255, 255))
+    od.rounded_rectangle((158, 20, 430, 56), radius=6, fill=(18, 28, 48, 235))
+    od.text((172, 29), f"LONDON EDITION  |  {date_lbl}", font=load_font(FONT_NARROW_BOLD, 15), fill=(245, 240, 230, 255))
+    return Image.alpha_composite(out, ov).convert("RGB")
 
 
 def draw_live_motion_hud(img: Image.Image, frame_idx: int, total_frames: int, amp: float, fps: int):
-    """Draw localized real-time broadcast motion elements (NOT zooming whole image):
-    1) Pulsing red LIVE dot
-    2) 18-bar audio-reactive studio voice equalizer under LIVE badge
-    3) Smooth segment progress bar along bottom edge of right News Card
-    4) Gentle speaking pulse ring near anchor desk
-    """
     draw = ImageDraw.Draw(img)
     t_sec = frame_idx / float(fps)
 
-    # 1) Pulsing white/bright-red LIVE indicator dot at (43, 38)
+    # 1) Pulsing LIVE dot at (43, 38)
     pulse = 0.5 + 0.5 * math.sin(t_sec * 4.5)
     r_col = (255, int(200 + 55 * pulse), int(200 + 55 * pulse))
     rad = 5 if pulse > 0.35 else 4
     draw.ellipse((43 - rad, 38 - rad, 43 + rad, 38 + rad), fill=r_col)
 
-    # 2) Audio-reactive 18-bar studio voice equalizer (x=28..210, y=64..92)
+    # 2) Audio-reactive 18-bar equalizer under LIVE badge
     eq_x0, eq_y_bot = 30, 92
     draw.rounded_rectangle((28, 62, 224, 96), radius=5, fill=(12, 24, 52))
     for b in range(18):
@@ -291,9 +336,9 @@ def draw_live_motion_hud(img: Image.Image, frame_idx: int, total_frames: int, am
             bar_col = (255, 215, 80)
         draw.rectangle((bx0, eq_y_bot - h_bar, bx0 + 6, eq_y_bot), fill=bar_col)
 
-    # 3) Smooth segment progress bar along bottom of right News Card (x=564..1234, y=566..572)
+    # 3) Smooth segment progress bar along bottom margin of newspaper
     prog = min(1.0, frame_idx / float(max(1, total_frames - 1)))
-    bar_x0, bar_x1, bar_y = 564, WIDTH - 46, 566
+    bar_x0, bar_x1, bar_y = 594, 1196, 574
     draw.rounded_rectangle((bar_x0, bar_y, bar_x1, bar_y + 6), radius=3, fill=(28, 45, 84))
     fill_x1 = bar_x0 + int((bar_x1 - bar_x0) * prog)
     if fill_x1 > bar_x0 + 4:
@@ -302,23 +347,13 @@ def draw_live_motion_hud(img: Image.Image, frame_idx: int, total_frames: int, am
 
 def render_animated_segment(
     asset_file: Path, meta: dict, shot: dict, vo_mp3: Path, wav_tmp: Path, ass_file: Path,
-    out_mp4: Path, dur: float, ffmpeg_exe: str
+    out_mp4: Path, dur: float, ffmpeg_exe: str, paper_tpl: Image.Image, stad_wm_rgb: Image.Image | None
 ):
-    """Stream animated 12fps RGB frames (staggered bullet reveal + live equalizer + pulsing dot + progress bar) into FFmpeg."""
     n_frames = max(12, int(round(dur * ANIM_FPS)))
     rms = extract_rms_per_frame(ffmpeg_exe, vo_mp3, wav_tmp, ANIM_FPS, n_frames)
 
     asset_rgba = Image.open(asset_file).convert("RGBA").resize((WIDTH, HEIGHT), Image.Resampling.LANCZOS)
-    # Prepare subtle 16% Stamford Bridge watermark once per segment
-    stadium_wm = None
-    if STADIUM_BG_FILE.exists():
-        cw, ch = (WIDTH - 30) - 548 - 16, 584 - 36 - 16
-        wm = Image.open(STADIUM_BG_FILE).convert("RGBA").resize((cw, ch), Image.Resampling.LANCZOS)
-        arr = np.array(wm)
-        arr[:, :, 3] = (arr[:, :, 3].astype(np.float32) * 0.16).astype(np.uint8)
-        stadium_wm = Image.fromarray(arr, "RGBA")
-    # Pre-render staggered reveal stages (0, 1, 2, 3, full) so per-frame CPU work is <2ms!
-    stages = [compose_board_stage(asset_rgba, meta, shot, reveal_bullets=k, stadium_wm=stadium_wm) for k in (0, 1, 2, 3, 99)]
+    stages = [compose_board_stage(asset_rgba, meta, shot, reveal_bullets=k, paper_tpl=paper_tpl, stad_wm_rgb=stad_wm_rgb) for k in (0, 1, 2, 3, 99)]
 
     ass_esc = ass_file.as_posix().replace(":", r"\:")
     vf = f"ass='{ass_esc}',fade=t=in:st=0:d=0.3,fade=t=out:st={max(0.1, dur-0.3):.2f}:d=0.3,format=yuv420p"
@@ -349,12 +384,10 @@ def render_animated_segment(
                 base_frame = stages[4]
 
             frame = base_frame.copy()
-            # Subtle 2px gentle anchor breathing bob on left panel only (x=20..535, y=100..660)
             bob = int(round(math.sin(t_sec * 2.2) * 2.0))
             if bob != 0:
-                crop_box = (20, 100, 535, 650)
-                anchor_patch = base_frame.crop(crop_box)
-                frame.paste(anchor_patch, (20, 100 + bob))
+                crop_box = (20, 100, 528, 650)
+                frame.paste(base_frame.crop(crop_box), (20, 100 + bob))
 
             draw_live_motion_hud(frame, f_idx, n_frames, float(rms[f_idx]), ANIM_FPS)
             proc.stdin.write(frame.tobytes())
@@ -402,21 +435,27 @@ def render_daily_fast(sb_path: Path, out_mp4: Path | None = None, ffmpeg_exe: st
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     final_mp4 = out_mp4 or (OUTPUT_DIR / f"{slug}_Stickman_EN_UK.mp4")
 
+    paper_tpl = _load_paper_template(720, 594)
+    stad_wm_rgb = None
+    if STADIUM_BG_FILE.exists():
+        st = Image.open(STADIUM_BG_FILE).convert("RGB").resize((610, 424), Image.Resampling.LANCZOS)
+        stad_wm_rgb = Image.fromarray((255.0 * 0.87 + np.array(st).astype(np.float32) * 0.13).astype(np.uint8), "RGB")
+
     bgm = Path(bgm_path) if bgm_path else find_default_bgm()
     t0 = datetime.now()
-    print(f"[DAILY-ANIM] Rendering {len(shots)} animated stickman broadcast scenes -> {final_mp4.name}", flush=True)
+    print(f"[DAILY-NEWS] Rendering {len(shots)} photorealistic newspaper + stickman scenes -> {final_mp4.name}", flush=True)
 
     with tempfile.TemporaryDirectory() as td:
         tdp = Path(td)
         seg_files = []
         for idx, shot in enumerate(shots, 1):
             name = shot.get("name", f"scene_{idx:02d}")
-            asset_name = shot.get("asset", "02_anchor_news.png")
+            asset_name = shot.get("asset", "scene_fans_stamford.png")
             asset_file = ASSETS_DIR / asset_name
             if not asset_file.exists():
                 asset_file = ASSETS_DIR / "02_anchor_news.png"
             if not asset_file.exists():
-                raise FileNotFoundError(f"Missing daily stickman asset: {asset_file}")
+                raise FileNotFoundError(f"Missing daily asset: {asset_file}")
 
             vo_mp3 = tdp / f"{idx:02d}_{name}.mp3"
             wav_tmp = tdp / f"{idx:02d}_{name}.wav"
@@ -428,9 +467,9 @@ def render_daily_fast(sb_path: Path, out_mp4: Path | None = None, ffmpeg_exe: st
             build_synced_ass(spoken, dur, ass_file)
 
             seg_mp4 = tdp / f"seg_{idx:02d}_{name}.mp4"
-            render_animated_segment(asset_file, meta, shot, vo_mp3, wav_tmp, ass_file, seg_mp4, dur, ffmpeg_exe)
+            render_animated_segment(asset_file, meta, shot, vo_mp3, wav_tmp, ass_file, seg_mp4, dur, ffmpeg_exe, paper_tpl, stad_wm_rgb)
             seg_files.append(seg_mp4)
-            print(f"  [{idx}/{len(shots)}] Rendered animated {name} ({dur:.1f}s) using {asset_name}", flush=True)
+            print(f"  [{idx}/{len(shots)}] Rendered {name} ({dur:.1f}s) using {asset_name}", flush=True)
 
         concat_txt = tdp / "concat.txt"
         concat_txt.write_text("\n".join(f"file '{p.as_posix()}'" for p in seg_files), encoding="ascii")
@@ -479,7 +518,7 @@ def render_daily_fast(sb_path: Path, out_mp4: Path | None = None, ffmpeg_exe: st
 
     mb = final_mp4.stat().st_size / (1024 * 1024)
     sec_spent = (datetime.now() - t0).total_seconds()
-    print(f"[DAILY-ANIM] DONE in {sec_spent:.1f}s -> {final_mp4} ({mb:.2f} MB, QA={qa_status})", flush=True)
+    print(f"[DAILY-NEWS] DONE in {sec_spent:.1f}s -> {final_mp4} ({mb:.2f} MB, QA={qa_status})", flush=True)
     return final_mp4
 
 

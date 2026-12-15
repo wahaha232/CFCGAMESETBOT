@@ -1,4 +1,4 @@
-# CFCGAMESETBOT v5.6.0 — 切爾西全自動戰報・英倫報紙白板火柴人日報・MiniMax AI 媒體產片系統
+# CFCGAMESETBOT v5.7.0 — 切爾西全自動戰報・擬真報紙白板火柴人日報・MiniMax AI 媒體產片系統
 
 [![Release](https://img.shields.io/github/v/release/wahaha232/CFCGAMESETBOT?color=034694&label=Official%20Release)](https://github.com/wahaha232/CFCGAMESETBOT/releases/latest)
 
@@ -6,7 +6,7 @@
 
 ---
 
-## 核心特色（v5.6.0 正式版）
+## 核心特色（v5.7.0 正式版）
 
 - **📺 每日消息＝英國體育新聞播報室風格（10 分鐘 Top 5 精選）**
   - 依 **英國 Tier-1 公信力來源（BBC Sport、The Guardian、Sky Sports、The Telegraph、The Times、The Athletic、Evening Standard、David Ornstein、Matt Law）**、跨媒體熱度共識與切爾西核心主題自動加權評分，精選 **Top 5** 頭條。
@@ -33,7 +33,7 @@
 
 ```text
 CFCGAMESETBOT\
-├── CFCGAMESETBOT_v5.6.0.exe   # 主程式（免安裝，雙擊即開）
+├── CFCGAMESETBOT_v5.7.0.exe   # 主程式（免安裝，雙擊即開）
 ├── version.json               # 雲端更新版本資訊
 ├── CHANGELOG.md               # 版本變更紀錄
 ├── README.md
@@ -51,6 +51,6 @@ CFCGAMESETBOT\
 
 ## 快速開始
 
-1. 前往 [GitHub Releases](https://github.com/wahaha232/CFCGAMESETBOT/releases/latest) 下載 **`CFCGAMESETBOT_v5.6.0_Portable.zip`** 並解壓縮至任意資料夾（例如 `G:\CFCGAMESETBOT`）。
-2. 雙擊 **`CFCGAMESETBOT_v5.6.0.exe`** 啟動控制台。
+1. 前往 [GitHub Releases](https://github.com/wahaha232/CFCGAMESETBOT/releases/latest) 下載 **`CFCGAMESETBOT_v5.7.0_Portable.zip`** 並解壓縮至任意資料夾（例如 `G:\CFCGAMESETBOT`）。
+2. 雙擊 **`CFCGAMESETBOT_v5.7.0.exe`** 啟動控制台。
 3. （選配）在「📺 YouTube API 與排程上傳」設定 `client_secrets.json` 與每日三段排程，按下「📅 一鍵寫入 Windows 自動排程」即可全自動無人值守運作。

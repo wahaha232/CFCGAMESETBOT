@@ -1,6 +1,6 @@
 {
-  "version": "5.6.0",
+  "version": "5.7.0",
   "release_date": "2026-12-16",
-  "download_url": "https://github.com/wahaha232/CFCGAMESETBOT/releases/latest/download/CFCGAMESETBOT_v5.6.0_Portable.zip",
-  "notes": "v5.6.0 (Chelsea Daily Chronicle Broadsheet Edition): 新聞字卡與英超即時積分榜全面升級為《THE CHELSEA DAILY CHRONICLE》英倫頭版報紙樣式（象牙白新聞紙＋Georgia Bold 經典英倫報頭與襯線體＋史丹福橋手繪淡雅浮水印），搭配 7 張固定白板火柴人底圖、4 項即時動態效果與逐句同步字幕，10 分鐘日報 ~1 分 50 秒極速完工（~18MB 可直傳 Telegram）。"
+  "download_url": "https://github.com/wahaha232/CFCGAMESETBOT/releases/latest/download/CFCGAMESETBOT_v5.7.0_Portable.zip",
+  "notes": "v5.7.0: 擬真摺疊實體報紙（bg_newspaper_realistic.png＋真實油墨正片疊底＋史丹福橋浮水印）＋ 僅片頭／片尾出現女主播、新聞內文全改為純情境火柴人示意圖庫（轉會／傷病／戰術／VAR／科巴姆訓練等）＋ 擴充倫敦與英國權威媒體及 X/Twitter 切爾西記者名單，10 分鐘日報 ~1 分 50 秒完工且 <25MB 可直傳 Telegram。"
 }

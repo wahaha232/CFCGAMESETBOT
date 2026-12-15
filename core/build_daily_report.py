@@ -471,15 +471,31 @@ def fetch_espn_table_and_next() -> tuple[list[dict], dict]:
 
 
 def pick_story_asset(title: str, excerpt: str = "") -> str:
-    """Map each Chelsea news story to the matching curated fixed whiteboard stickman illustration."""
+    """Map each Chelsea news story to an anchor-free whiteboard stickman scenario diagram (only Intro & Outro show the female anchor)."""
     text = f"{title} {excerpt}".lower()
-    if any(k in text for k in ("injur", "fitness", "scan", "medical", "hamstring", "knee", "ankle", "ruled out", "sidelined", "physio", "knock")):
-        return "04_topic_injury.png"
-    if any(k in text for k in ("transfer", "sign", "bid", "contract", "loan", "target", "deal", "fee", "window", "release clause", "linked with")):
-        return "03_topic_transfer.png"
-    if any(k in text for k in ("lineup", "predicted xi", "chelsea xi", "tactic", "formation", "starting", "system", "pressing", "defend", "midfield", "alonso", "maresca")):
-        return "05_topic_tactics.png"
-    return "02_anchor_news.png"
+    if any(k in text for k in ("injur", "fitness", "scan", "medical", "hamstring", "knee", "ankle", "ruled out", "sidelined", "physio", "knock", "surgery")):
+        return "scene_injury_medical.png"
+    if any(k in text for k in ("transfer", "sign", "bid", "contract", "loan", "target", "deal", "fee", "window", "release clause", "linked with", "romano", "ornstein")):
+        return "scene_transfer_signing.png"
+    if any(k in text for k in ("var", "referee", "red card", "yellow card", "penalty", "offside", "foul", "suspended", "ban", "pgmol")):
+        return "scene_var_referee.png"
+    if any(k in text for k in ("goalkeeper", "keeper", "save", "clean sheet", "martinez", "sanchez", "jorgensen", "petrovic")):
+        return "scene_goalkeeper_save.png"
+    if any(k in text for k in ("goal", "hat-trick", "brace", "scored", "striker", "palmer", "rogers", "jackson", "neto", "celebrat")):
+        return "scene_goal_celebration.png"
+    if any(k in text for k in ("press conference", "interview", "alonso", "maresca", "boss", "manager", "head coach", "told me", "says")):
+        return "scene_manager_presser.png"
+    if any(k in text for k in ("champions league", "conference league", "uefa", "europe", "fa cup", "carabao", "trophy", "final")):
+        return "scene_european_cup.png"
+    if any(k in text for k in ("academy", "u21", "u18", "youth", "wonderkid", "kellyman", "estevao", "paez", "cobham graduate")):
+        return "scene_youth_academy.png"
+    if any(k in text for k in ("training", "cobham", "session", "prepare", "drill", "return to training")):
+        return "scene_training_cobham.png"
+    if any(k in text for k in ("psr", "ffp", "revenue", "budget", "owner", "boehly", "clearlake", "board", "million", "finance")):
+        return "scene_club_finance.png"
+    if any(k in text for k in ("lineup", "predicted xi", "chelsea xi", "tactic", "formation", "starting", "system", "pressing", "midfield")):
+        return "scene_tactics_whiteboard.png"
+    return "scene_fans_stamford.png"
 
 
 def build_daily_report(out_dir: Path = DAILY_DIR, slot: str = "") -> tuple[Path, Path]:
